@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../grammar"
 
-ANTLR_VERSION=4.13.2
+ANTLR_VERSION=4.9.2
 OUT=../engine/generated
 
 rm -rf "$OUT"
