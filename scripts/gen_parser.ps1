@@ -3,7 +3,7 @@
 $ErrorActionPreference = "Stop"
 Push-Location (Join-Path $PSScriptRoot "..\grammar")
 try {
-    $AntlrVersion = "4.13.2"
+    $AntlrVersion = "4.9.2"
     $Out = "..\engine\generated"
     if (Test-Path $Out) { Remove-Item -Recurse -Force $Out }
     antlr4 -v $AntlrVersion -Dlanguage=Python3 -visitor -no-listener `

@@ -27,3 +27,6 @@ data/raw/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local Claude Code instructions (each person keeps their own copy)
+CLAUDE.md
