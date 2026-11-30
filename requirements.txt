@@ -1,6 +1,6 @@
 # Pinned so all three machines and CI behave the same. Change a pin only in a PR.
 # The runtime version MUST equal the ANTLR tool version in scripts/gen_parser.sh.
-antlr4-python3-runtime==4.13.2
+antlr4-python3-runtime==4.9.2
 antlr4-tools==0.2.2        # provides the `antlr4` command; downloads the matching jar (needs Java 11+)
 pytest==9.2.0
 hypothesis==6.170.24
