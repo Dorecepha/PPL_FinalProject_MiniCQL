@@ -1,0 +1,10 @@
+[project]
+name = "minicql"
+version = "0.0.1"
+description = "MiniCQL: a dialect of HL7 CQL for clinical criteria with explicit missing-data and time-window semantics"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+pythonpath = ["."]
