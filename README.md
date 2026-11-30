@@ -10,19 +10,43 @@ Needs Python 3.10+ and Java 11+ (`antlr4-tools` offers to install a Java runtime
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+
+source .venv/bin/activate          # Linux, macOS
+source .venv/Scripts/activate      # Windows, Git Bash
+.venv\Scripts\Activate.ps1         # Windows, PowerShell
+
 pip install -r requirements.txt
 ```
+
+**Keep the virtual environment active.** The `antlr4` command comes from `antlr4-tools`,
+which is installed into it; outside the environment the next step fails with
+`antlr4: command not found`.
 
 ## Build and test
 
 ```bash
-scripts/gen_parser.sh            # Windows PowerShell: .\scripts\gen_parser.ps1
+bash scripts/gen_parser.sh         # Windows PowerShell: .\scripts\gen_parser.ps1
 pytest
 ```
 
+The first run downloads `antlr4-4.9.2-complete.jar` (once, cached afterwards), so it needs
+a network connection and Java.
+
 Run `gen_parser` again after every grammar change. The generated parser goes to
 `engine/generated/`, which is not committed; CI regenerates it.
+
+A fresh clone should end with **4 passing tests**. If you see `1 passed, 1 skipped`, the
+parser has not been generated yet — the skip message tells you so, and `pytest` alone never
+generates it.
+
+### If something fails
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `antlr4: command not found` | The virtual environment is not active. Activate it (above) |
+| `Permission denied` on `scripts/gen_parser.sh` | Run it as `bash scripts/gen_parser.sh` |
+| `1 passed, 1 skipped` | Normal before `gen_parser`; run it |
+| ANTLR complains about a serialized ATN version | A different ANTLR version was used. Tool and runtime must both be 4.9.2 — see `decisions/0002-antlr-4.9.2.md`, and never pass another `-v` |
 
 ## Layout
 
