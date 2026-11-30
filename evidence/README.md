@@ -4,3 +4,18 @@ Checks P1 to P10 from the plan: CQL truth tables, Hypothesis properties, round t
 ANTLR ambiguity diagnostics, DuckDB differential against mimic-code, Z3 witnesses,
 mutation testing and the clinician prediction check. Each check's script and its
 saved output live here.
+
+## P7 scope: the exact-match claim covers SIRS only
+
+See `decisions/0010-p7-exact-match-covers-sirs-only.md`. Stated here so the limitation sits
+beside the results rather than in the decision log alone.
+
+| Criterion | Reference | What P7 claims |
+| --- | --- | --- |
+| SIRS | `mimiciv_derived.sirs`, exported with its `mimic-code` commit hash | `mimic` mode matches **every** demo ICU stay and every component exactly. Unexplained mismatches must be 0 |
+| qSOFA | **none** | No exact-match claim. `mimic-code` has no MIMIC-IV qSOFA script; only MIMIC-III does, and its input tables use different window conventions (HC-16, HC-17). Reported in `default` mode only |
+| Sepsis-3 | `mimiciv_derived.sepsis3` | Row presence and onset time only, not per-component scores: the script emits no row for a negative stay, so false and never-evaluated are indistinguishable in its output (HC-23) |
+
+In `default` mode, every mismatch is classified by the hidden choice that predicts it. A
+mismatch no choice predicts is a bug, and the target for that count is 0. The report's
+evidence table must say which criterion each number covers.

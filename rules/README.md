@@ -17,5 +17,14 @@ grammar's test suite.
 
 The hidden choices the cards find are collected in `semantics/hidden_choices.md`.
 
+qSOFA appears **twice**, as `qsofa_consensus` (GCS < 15) and `qsofa_seymour` (GCS ≤ 13),
+because the two primary sources disagree and neither is "the" qSOFA — see
+`decisions/0006-two-qsofa-mentation-rules.md`.
+
+**Septic shock is out of scope.** Its definition requires "adequate fluid resuscitation"
+(Singer 2016 Box 3, p. 805), which no structured field records, so no rule could state it
+honestly. Recorded here and in `coverage.md` §3 so the exclusion is cited rather than
+silent.
+
 Owner: Teammate 2 (corpus and invalid programs); the cards and coverage table are dore's,
 since they fix what the language has to express.
