@@ -11,10 +11,13 @@ six-organ score (SOFA) over time. Three things make it the hardest card:
    computes no change at all — it thresholds the absolute score, justified by assuming the
    baseline is zero (HC-5, mechanism in HC-22). A patient with chronic organ dysfunction is
    sepsis-positive with zero acute change.
-2. SOFA's primary source, **Vincent 1996**, explicitly refuses to settle the GCS-under-sedation
-   question and says to record *both* readings (p. 710). mimic-code records one. This is a
-   hidden choice the primary source *names and declines to make* — the strongest possible
-   version of the project's claim.
+2. SOFA's primary source, **Vincent 1996**, explicitly *identifies* the GCS-under-sedation
+   problem and does not resolve it in the score itself (p. 710). Its Table 3 has a single
+   GCS row, so the published instrument gives an implementer no rule for choosing between
+   the actual and the sedation-free "assumed" value. mimic-code picks the assumed reading
+   (GCS forced to 15 under sedation) — **one of the two options Vincent names**, chosen
+   without saying so. See W3 in §7 for the careful statement and for what this claim does
+   *not* support.
 3. A negative result is represented by **no row at all**, unlike `sirs.sql` and `qsofa.sql`
    which emit 0. Three criteria, three conventions for "no" (HC-23).
 
@@ -186,7 +189,7 @@ Neither is observable from an event table. Both are V-rows in §7.
 | --- | --- | --- | --- | --- |
 | W1 | "acute" change — over what interval? | Box 3 (805) | Hidden choice | Any implementation must pick a lookback. mimic-code picks none, because it computes no change at all (HC-22) |
 | W2 | Baseline SOFA: when, and what counts as "not known to have preexisting organ dysfunction"? | Box 3 (805) | Out of reach, and a hidden choice in how it is assumed | No pre-encounter SOFA exists. "Can be assumed" is permissive; mimic-code assumes it always, for every patient (HC-5, HC-22) |
-| W3 | GCS actual vs assumed under sedation | **"it is not clear whether the actual or the assumed ... should be used, so that it was decided to include both"** (Vincent, 710) | Hidden choice, **named and declined by the primary source** | The instrument's authors left two readings open on purpose. Any single number silently picks one and discards the other |
+| W3 | GCS actual vs assumed under sedation | **"it is not clear whether the actual or the assumed ... should be used, so that it was decided to include both, at least initially"** (Vincent, 710) | Hidden choice, **identified but not resolved by the primary source** | See the note below — this row is the card's most-cited claim and the most easily overstated |
 | W4 | "consequent to the infection" — attribution | Box 3 (805) | Out of reach | Causal attribution between infection and organ dysfunction needs judgement; no field records it |
 | W5 | Suspected infection | undefined in Singer 2016 | Hidden choice | Singer gives no criterion. Seymour's antibiotic+culture epoch (p. 763) is one operationalisation among many |
 | W6 | Which measurement within a day/hour, and simultaneity across the six systems | Vincent: "worst values on each day" (708); Singer: silent | Hidden choice | Six systems' worst values may come from six different times |
@@ -194,6 +197,35 @@ Neither is observable from an event table. Both are V-rows in §7.
 | W8 | Thresholds are provisional | "should not be considered as definitive" (Vincent, 710) | Out of reach | The rule file should cite the version of the table it implements |
 | W9 | Urine output has no score 0/1/2 band | Table 1 (804) | Hidden choice | A patient with urine output 600 mL/d gets no renal score from that variable. Is that 0, or no information? |
 | W10 | Septic shock | Box 3 (805): vasopressors for MAP ≥65 and lactate >2 mmol/L "despite adequate fluid resuscitation" | Out of reach | "Adequate fluid resuscitation" is unobservable. Out of corpus scope — see §11 item 6 |
+
+### Note on W3: what the Vincent sedation sentence does and does not support
+
+This is the card's strongest-sounding claim, so it is stated carefully here. An earlier
+draft said Vincent 1996 "asks for both readings" and that mimic-code therefore disobeyed
+the source. **That overstates it.** The verified facts:
+
+- The quote is verbatim (checked against `references/vincent1996.pdf` via PyMuPDF).
+- "Glasgow" or "Coma" appears **exactly twice in the entire paper**: once as a single
+  "Glasgow Coma Score" row in Table 3 (p. 708), and once in this p. 710 discussion. **There
+  is no second GCS entry in Table 3.**
+- In context the sentence follows a paragraph about the prospective data collection, so
+  "it was decided to include both, at least initially" most plausibly means both values were
+  *collected in the study pending data* — not that the score requires two entries.
+- mimic-code's choice (GCS forced to 15 under sedation, HC-19) corresponds to Vincent's
+  **"assumed"** option. It picked one of the two readings the paper names, not a third thing.
+
+**Supported:** the authors of the instrument explicitly identified this ambiguity, declined
+to settle it in the published score, and left a single GCS row — so every implementation
+must choose, with no guidance from the source, and mimic-code does not record which reading
+it chose or that a choice existed.
+
+**Not supported:** that Vincent mandated recording both and that mimic-code violated the
+specification. Do not write that in the report.
+
+The claim is weaker than the earlier draft and still does the work: it is the one case in
+the corpus where the primary source demonstrably *knew* about the ambiguity. Patient E4
+remains valid, but its framing must follow the supported version. Confirm with the clinical
+collaborator (P10) before it appears in the report.
 
 ## 8. Implementations compared
 
