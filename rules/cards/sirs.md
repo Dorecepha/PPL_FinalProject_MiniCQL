@@ -117,18 +117,18 @@ implementation's own.
 
 ## 8. Implementations compared
 
-### mimic-code `mimic-iv/concepts/score/sirs.sql` and the tables it reads (main branch, read 2026-11-30)
+### mimic-code `mimic-iv/concepts/score/sirs.sql` and the tables it reads (pinned to mimic-code commit `e3e0310d9ad4`, read 2026-11-30)
 
 | Question | What the code does | File:line |
 | --- | --- | --- |
-| Window (start, end, anchor) | ICU admission (`intime`) − 6 h to + 24 h, both ends included: 30 hours, not "the first day" the header says | first_day_vitalsign.sql:33–34; first_day_lab.sql:15–16, 68–69; first_day_bg_art.sql:69–70; header sirs.sql:5–6 |
+| Window (start, end, anchor) | ICU admission (`intime`) − 6 h to + 24 h, both ends included: 30 hours, not "the first day" the header says | first_day_vitalsign.sql:33–34; first_day_lab.sql:15–16, 68–69; first_day_bg_art.sql:34–35; header sirs.sql:5–6 |
 | Which value per variable | Worst: min temp and max temp; max HR; max RR; min PaCO2; min WBC and max WBC; max bands. Each can come from a different time | sirs.sql:31–38 |
-| Data source | Vitals from `vitalsign`; PaCO2 from arterial blood gases only (`specimen = 'ART.'`); WBC from `complete_blood_count`; bands itemid 51144 from `blood_differential` | first_day_bg_art.sql:68; first_day_lab.sql:13, 66; blood_differential.sql:71, 122 |
+| Data source | Vitals from `vitalsign`; PaCO2 from arterial blood gases only (`specimen = 'ART.'`); WBC from `complete_blood_count`; bands itemid 51144 from `blood_differential` | first_day_bg_art.sql:33; first_day_lab.sql:13, 66; blood_differential.sql:71, 122 |
 | Unit conversions, plausibility filters | °F (itemid 223761) kept only if 70–120 then converted; °C (223762) kept only if 10–50; HR kept if 0–300; RR kept if 0–70; others silently dropped | vitalsign.sql:9–10, 44–58 |
 | Missing variable inside a component | A positive partner still scores 1. A normal partner with the other missing scores 0: RR 18 with no PaCO2 gives 0; normal WBC with no bands gives 0 | sirs.sql:69–82 |
 | Missing component in the combination | NULL component imputed as 0: "Impute 0 if the score is missing" | sirs.sql:89–95 |
 | A stay with no data at all | Still gets a row with SIRS = 0 (LEFT JOIN from all ICU stays) | sirs.sql:97–99 |
-| Join keys that could pull data from another stay | Labs and blood gases join on `subject_id` and the time window, not on `stay_id`. Pre-ICU (ED, ward) results in the 6 h before admission count, and two stays within 30 h share results | first_day_lab.sql:14, 67; first_day_bg_art.sql:67 |
+| Join keys that could pull data from another stay | Labs and blood gases join on `subject_id` and the time window, not on `stay_id`. Pre-ICU (ED, ward) results in the 6 h before admission count, and two stays within 30 h share results | first_day_lab.sql:14, 67; first_day_bg_art.sql:32 |
 | Strictness | All strict, matching the paper | sirs.sql:56–79 |
 | Baseline, other causes | Ignored | (absent) |
 | Ties and ordering | None needed (one row per stay) | |
@@ -139,6 +139,11 @@ filters), HC-13 (join on patient, not stay), HC-14 (no data at all gives 0), HC-
 (baseline and other causes ignored). HC-1, HC-2, HC-3 and HC-9 already cover the rest.
 
 ## 9. Hand-made test patients
+
+**The "Script result" column is predicted, not observed.** No patient here has been run
+through `mimic-code` or any engine; each is a hand-derivation from the SQL read in §8.
+Stage 2 and evidence check P7 will test all of them against real output, and any that are
+wrong are findings about this card, not about the implementation.
 
 "Paper" follows Table 1 read with Kleene logic: a component with no value is unknown.
 Times are hours from ICU admission. Values outside the 30 h window are invisible to the

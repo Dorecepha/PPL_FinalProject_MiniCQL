@@ -2,13 +2,22 @@
 
 Choices an implementation makes that a reader of the primary definition would never
 see. Each one becomes either syntax or a declared assumption in MiniCQL, so a rule file
-states all of them. Every row cites the file and line it came from. Scripts are
-mimic-code, main branch, read 2026-11-30.
+states all of them. Every row cites the file and line it came from.
+
+**Pinned source.** All line numbers are against mimic-code commit
+`e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2` (`main`, read 2026-11-30). Earlier drafts cited
+"main branch" with no commit, which the build guide rightly calls not-evidence; the
+citations were re-verified against this commit on 2026-11-30 and three out-of-range line
+numbers in `first_day_bg_art.sql` were corrected (the claims were right, the line numbers
+were off by 35 — an older layout of that file). Re-verify with
+`curl https://raw.githubusercontent.com/MIT-LCP/mimic-code/<SHA>/<path>`.
 
 HC-1 to HC-9 come from the plan doc (HC-3 and HC-8 corrected against the primary
 sources). HC-10 to HC-15 come from `rules/cards/sirs.md`; HC-16 to HC-21 from
-`rules/cards/qsofa.md`; HC-22 to HC-32 from `rules/cards/sepsis3.md`. Syntax in the last
-column is provisional until the semantics is written.
+`rules/cards/qsofa.md`; HC-22 to HC-32 from `rules/cards/sepsis3.md`; **HC-33 and HC-34
+from the denominator audit below**, which found them only because it re-read the scripts
+looking for *faithful* decisions. Syntax in the last column is provisional until the
+semantics is written.
 
 Two rows carry corrections to the plan doc and should be read before trusting it: **HC-3**
 (the window is 6 h before to 24 h after ICU admission, 30 hours, not "the first 24 h") and
@@ -17,14 +26,48 @@ sources disagree). qSOFA's rows cite MIMIC-**III** scripts, because mimic-code h
 MIMIC-IV qSOFA; the window conventions there differ from the MIMIC-IV `first_day_*` tables
 that SIRS uses, which is HC-17.
 
-Not every divergence is one: `suspicion_of_infection.sql` implements Seymour 2016 p. 763
-faithfully (culture within 72 h before the antibiotic or 24 h after, onset = the earlier
-event). Say so in the report alongside the rest.
+## The denominator: what the implementations get right
 
-Three rows carry the most weight for the thesis, one per criterion: **HC-1/HC-2** (missing
-imputed to 0, SIRS), **HC-8** (the sources disagree, qSOFA) and **HC-22/HC-29** (an absolute
-level substituted for an acute change, and a choice the primary source expressly declined,
+A list of 34 divergences with no denominator is a highlight reel, not a finding. This table
+is the audited count, and it changes how the thesis should be stated.
+
+Every numeric threshold in the three score scripts was extracted mechanically and compared
+with the published tables:
+
+| Script | Threshold decisions | Match the paper | Diverge |
+| --- | :-: | :-: | :-: |
+| `sirs.sql` vs Bone 1992 Table 1 | 8 | **8** | 0 |
+| `qsofa.sql` vs Singer 2016 Box 4 | 3 | **2** | 1 (HC-8, the GCS cutoff) |
+| `sofa.sql` vs Singer 2016 Table 1 | 31 | **31** | 0 |
+| **Total** | **42** | **41** | **1** |
+
+All eight SIRS operators are strict, exactly as Bone 1992 writes them; all of SOFA's band
+values and vasopressor doses match Singer's Table 1. `suspicion_of_infection.sql` likewise
+implements Seymour 2016 p. 763 faithfully: a culture within 72 h before the antibiotic or
+24 h after, with onset the earlier of the two events (`soi.sql:87, 140, 169–173`).
+
+**So the honest claim is not "implementations are unreliable".** It is sharper and more
+defensible than that:
+
+> Where the published definition states a number, the implementations reproduce it almost
+> perfectly — 41 of 42. Every substantive divergence is about something the definition did
+> **not** state: which value in time, what a missing value means, what counts as the same
+> patient-episode, and how a negative result is represented.
+
+The report should lead with that framing. It is stronger because it concedes the easy
+ground, and because it locates the problem in the definitions' silences rather than in
+implementers' competence. Note also that 10 of the 17 `assume` ticks in `rules/coverage.md`
+are "as the paper states it", which points the same way.
+
+Three rows carry the most weight, one per criterion: **HC-1/HC-2** (missing imputed to 0,
+SIRS), **HC-8** (the sources disagree, qSOFA) and **HC-22/HC-29** (an absolute level
+substituted for an acute change, and a choice the primary source expressly declined,
 Sepsis-3).
+
+**Still owed:** this denominator covers thresholds, which are mechanically checkable. It
+does **not** yet cover join conditions, filters and aggregation choices, where the ratio is
+far less favourable and where the count depends on how a "decision point" is delimited.
+Until that is audited the same way, no overall "N of M" claim should appear in the report.
 
 | # | Choice | What mimic-code does | Source | MiniCQL makes it explicit as |
 | --- | --- | --- | --- | --- |
@@ -37,10 +80,10 @@ Sepsis-3).
 | HC-7 | Ties between candidate onset times | Earliest by suspicion, then antibiotic, then culture time, then SOFA end time | sepsis3.sql:48–53 | `earliest ... ordered by ...`, or a fixed rule in the semantics |
 | HC-8 | Threshold for altered mentation | GCS ≤ 13. **The normative source gives no threshold at all**: Singer 2016 Box 4 says only "Altered mentation". Singer 2016 p. 805 says the task force chose to read it as *any* alteration (GCS <15) because predictive validity was unchanged (P = .55); GCS ≤ 13 is Seymour 2016's fitted model (Table 4, p. 771). The script implements the superseded reading | qsofa.sql (MIMIC-III):46–50; Singer 2016 Box 4 and p. 805; Seymour 2016 p. 771; rules/cards/qsofa.md §2, V1 | Two corpus rules, `qsofa_consensus` (GCS <15) and `qsofa_seymour` (GCS ≤13); the rule file declares which it follows. The two primary sources disagree, so no default is honest |
 | HC-9 | Worst measured value | A window aggregate over the values that were measured, which may miss the true extreme | sirs.sql:31–38 | Named in the semantics (aggregates range over recorded events only) |
-| HC-10 | Window start | Window opens 6 h before ICU admission, so ED and ward values count; 30 h in total | first_day_vitalsign.sql:33–34; first_day_lab.sql:15–16; first_day_bg_art.sql:69–70 | The window bounds are written in the rule |
+| HC-10 | Window start | Window opens 6 h before ICU admission, so ED and ward values count; 30 h in total | first_day_vitalsign.sql:33–34; first_day_lab.sql:15–16; first_day_bg_art.sql:34–35 | The window bounds are written in the rule |
 | HC-11 | Components from different times | Each variable's worst value is taken separately, so "two or more conditions" can combine values up to 30 h apart. Bone 1992 does not say whether they must coincide | sirs.sql:31–38; rules/cards/sirs.md §5 | Per-variable aggregates (as mimic-code) vs. "at the same hour"; the rule says which |
-| HC-12 | Data sources and plausibility filters | PaCO2 from arterial gases only; temperature °F kept if 70–120 and converted, °C kept if 10–50; HR kept if 0–300; RR if 0–70; other values silently dropped | first_day_bg_art.sql:68; vitalsign.sql:9–10, 44–58 | Declared in the data mapping (`data/`), cited by the rule file |
-| HC-13 | Join key | Labs and blood gases join on patient plus time window, not on the ICU stay; two stays within 30 h share results | first_day_lab.sql:14, 67; first_day_bg_art.sql:67 | The event loader states which events belong to a stay |
+| HC-12 | Data sources and plausibility filters | PaCO2 from arterial gases only; temperature °F kept if 70–120 and converted, °C kept if 10–50; HR kept if 0–300; RR if 0–70; other values silently dropped | first_day_bg_art.sql:33; vitalsign.sql:9–10, 44–58 | Declared in the data mapping (`data/`), cited by the rule file |
+| HC-13 | Join key | Labs and blood gases join on patient plus time window, not on the ICU stay; two stays within 30 h share results | first_day_lab.sql:14, 67; first_day_bg_art.sql:32 | The event loader states which events belong to a stay |
 | HC-14 | Stay with no data at all | Gets SIRS = 0 rather than no result | sirs.sql:97–99 | Follows from HC-1; in default mode the result is unknown |
 | HC-15 | Baseline and other causes for SIRS | Bone 1992 asks for "an acute alteration from baseline in the absence of other known causes"; the script ignores both | Bone 1992 p. 1645; absent from sirs.sql | Out of reach; the rule file declares that it ignores them |
 | HC-16 | Derivation window vs scoring window | qSOFA was derived over a window from 48 h before to 24 h after **infection onset**; the script scores it over **ICU admission** to +24 h. Different anchor, different length | Seymour 2016 p. 763; vitals_first_day.sql:52–54 | The rule states its own window and anchor. Comparing an implementation to the paper's AUROC compares two different measurements, which the report must say |
@@ -60,3 +103,5 @@ Sepsis-3).
 | HC-30 | One of two variables missing, outside SIRS | SOFA renal is NULL only when **both** creatinine and urine output are missing (`WHEN COALESCE(uo_24hr, creatinine_max) IS NULL THEN NULL`); a normal creatinine with no urine output recorded scores 0. Urine-output bands are also tested before the matching creatinine bands | sofa.sql:312–321 | Confirms HC-2 is a pattern across mimic-code, not a quirk of `sirs.sql`. Kleene `or` gives unknown |
 | HC-31 | "Normal" defined by absence | Vincent 1996's Table 3 has **no score-0 column**: 0 is whatever matches no band. Defining normal by absence is what makes "no measurement ⇒ 0" feel natural, so HC-1 is latent in the instrument, not only in the SQL. Singer 2016 Table 1 adds the 0 column | Vincent 1996 Table 3 p. 708; Singer 2016 Table 1 p. 804 | Band tables are total functions over *measured* values only; an unmeasured value is unknown, never the 0 band |
 | HC-32 | Scope narrowed to the ICU | "As many variables used in SOFA are only collected in the ICU, this query can only define sepsis-3 onset within the ICU", though the definition is setting-independent | sepsis3.sql:4–5 | Declared in the rule file as a data limitation, not as part of the criterion |
+| HC-33 | Urine output accepted only from a 22–30 h collection, then rescaled | `CASE WHEN uo.uo_tm_24hr >= 22 AND uo.uo_tm_24hr <= 30 THEN uo.urineoutput_24hr / uo.uo_tm_24hr * 24` — a collection spanning 21 h is silently discarded, and one spanning 30 h is **extrapolated** to a 24 h equivalent. Singer 2016 Table 1 says only "Urine output, mL/d" | sofa.sql:141–144 | The aggregate states its collection requirement, or the renal score declares that it used creatinine only. Found during the denominator audit, not in the first pass |
+| HC-34 | Band edges close gaps the published table leaves open | Singer 2016 Table 1 gives liver score 3 as "6.0–11.9" and score 4 as ">12.0", so a bilirubin of 11.95 falls in **no** band. The script resolves every such gap with `>=` at the lower edge (`bilirubin_max >= 12.0`), and does the same across the other bands | sofa.sql:266–272, 312–321; Singer 2016 Table 1 p. 804 | Band scores must be total over measured values, with edges written explicitly and the checker rejecting gaps and overlaps — see `decisions/0003-sofa-as-band-scores.md`. Found during the denominator audit |

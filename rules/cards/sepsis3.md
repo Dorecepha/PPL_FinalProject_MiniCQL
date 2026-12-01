@@ -197,7 +197,7 @@ Neither is observable from an event table. Both are V-rows in §7.
 
 ## 8. Implementations compared
 
-### mimic-code `mimic-iv/concepts/sepsis/sepsis3.sql`, with `sofa.sql` and `suspicion_of_infection.sql` (main branch, read 2026-11-30)
+### mimic-code `mimic-iv/concepts/sepsis/sepsis3.sql`, with `sofa.sql` and `suspicion_of_infection.sql` (pinned to mimic-code commit `e3e0310d9ad4`, read 2026-11-30)
 
 **What it gets right.** The suspected-infection logic is a faithful implementation of
 Seymour p. 763: a culture within 72 h *before* the antibiotic or within 24 h *after* it
@@ -245,6 +245,13 @@ confirmed correct against lines 8/42–45, 55–62 and 48–53 respectively):
 | HC-32 | Sepsis-3 restricted to the ICU by the implementation, though the definition is setting-independent |
 
 ## 9. Hand-made test patients
+
+**The "Script result" column is predicted, not observed.** No patient here has been run
+through `mimic-code` or any engine; each is a hand-derivation from the SQL read in §8.
+Stage 2 and evidence check P7 will test them against real output. Treat E2 and E9 as the
+least certain: both depend on a stay having qualifying `suspicion_of_infection` rows in the
+right window, which the card asserts rather than demonstrates. E2 is also the card's
+headline patient, so it must be confirmed before it appears in the report.
 
 "Paper" follows Box 3 (p. 805) with Kleene logic and **ΔSOFA ≥ 2 against a real baseline**
 where one is known. Times are hours from suspected-infection time unless stated. All

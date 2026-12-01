@@ -188,7 +188,31 @@ No other construct in the grammar sketch is unearned. Conversely, four construct
   than it needs comparisons. A language for clinical criteria that cannot declare its own
   omissions would miss most of what the sources actually leave open.
 
-That last point is the report's thesis in one number. Note it cuts both ways, and the report
-should say so: 10 of the 17 `asm` ticks are `●`, meaning the *papers themselves* leave that
-much undeclared — the problem is not only that implementers hid choices, but that the
-definitions left the choices there to be hidden.
+## 6. How much to trust these counts
+
+**The counts are a formalisation of one person's judgment, not a measurement.** Whoever
+built this table chose both the component rows and the ticks, so the totals can be moved by
+defensible alternative choices: splitting a row in two, merging two mimic-only rows,
+or arguing a `○` either way. The 17-vs-15 ordering of `asm` and `cmp` is close enough that
+it should **not** be quoted as a result in the report without saying who constructed it and
+how.
+
+What survives that caveat, because it does not depend on close margins:
+
+- `not` has **zero** ticks. No row-counting dispute changes that.
+- `scr` and `erl` are earned by **one criterion each**, and `k of` cannot express SOFA at
+  any tick count, because the weights are unequal.
+- `dft` has **no `●` ticks at all** — no primary definition says anything about missing
+  data. That is a qualitative fact, not a margin.
+- Time constructs are overwhelmingly `○`: 16 of 21 ticks across `win`, `agg` and `bin`, and
+  all four `bin` ticks.
+
+The directional claim — that declaring omissions and pinning down time matter more to this
+corpus than scoring machinery does — holds across any reasonable recount. The specific
+numbers should be presented as what they are.
+
+That reading is also what the denominator audit in `semantics/hidden_choices.md` supports
+independently: where the published definitions state a number, the implementations match it
+41 times out of 42. The problem is concentrated in what the definitions leave unsaid, which
+is why `asm` and the time constructs dominate this table, and why 10 of the 17 `asm` ticks
+are `●` — the papers themselves leave that much undeclared.

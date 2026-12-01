@@ -8,8 +8,8 @@ agree with each other on a threshold. Singer 2016's normative criteria (Box 4) l
 "altered mentation" unquantified; Seymour 2016's derived model uses GCS ≤13; Singer's own
 narrative says the task force *deliberately replaced* GCS ≤13 with unquantified "altered
 mentation". mimic-code implements GCS ≤13, i.e. the derivation model, not the consensus
-criterion. See §2, V1 in §7, and §11. HC-8 in `semantics/hidden_choices.md` currently
-records only "GCS ≤ 13" and understates this; §8 lists the correction.
+criterion. See §2, V1 in §7, and §11. HC-8 in `semantics/hidden_choices.md` records this in
+full; it previously said only "GCS ≤ 13", which understated it.
 
 ## 1. Source
 
@@ -169,7 +169,7 @@ measurements. This is a new hidden choice, HC-16 below.
 
 ## 8. Implementations compared
 
-### mimic-code `mimic-iii/concepts/severityscores/qsofa.sql` and the tables it reads (main branch, read 2026-11-30)
+### mimic-code `mimic-iii/concepts/severityscores/qsofa.sql` and the tables it reads (pinned to mimic-code commit `e3e0310d9ad4`, read 2026-11-30)
 
 There is **no qSOFA script in the MIMIC-IV concepts**; only MIMIC-III has one. Our demo
 data is MIMIC-IV, so the qSOFA comparison is against a MIMIC-III script whose input tables
@@ -210,6 +210,11 @@ value) already cover the rest. HC-2 does not apply (§4). HC-3 and HC-10 are MIM
 and do **not** apply to this MIMIC-III script — see HC-17.
 
 ## 9. Hand-made test patients
+
+**The "Script result" column is predicted, not observed.** No patient here has been run
+through `mimic-code` or any engine; each is a hand-derivation from the SQL read in §8.
+Stage 2 and evidence check P7 will test them against real output. Q7 in particular depends
+on a same-instant timestamp edge that is easy to get wrong by hand.
 
 "Paper" follows Box 4 + "any 2 of 3" (p. 805) read with Kleene logic, taking altered
 mentation as GCS <15, the reading Singer 2016 says the task force chose. "Seymour" is the
