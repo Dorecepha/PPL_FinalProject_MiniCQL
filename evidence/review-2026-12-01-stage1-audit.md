@@ -216,6 +216,25 @@ weakens HC-30's renal argument and bears directly on decision 0005.
 **Minimum fix:** state both orders in rule 7, record that mimic-code defaults on the score,
 and add the measured-vs-administered distinction to the semantics as a first-class concern.
 
+**Refinement, and this is the sharpest consequence in the review.** If the distinction does
+become first-class, **decision 0005's "absent ⇒ unknown" needs a carve-out, not an exception
+list** — because the two kinds of absence differ *in the data model*, not merely in
+interpretation:
+
+- **An administration record's absence is evidence.** No norepinephrine row for an ICU hour
+  means the drug was not given. That is a real, informative zero.
+- **A measurement's absence is not evidence.** No creatinine row means nobody drew the
+  labs. It says nothing about the patient's creatinine.
+
+So `sofa.sql`'s five-way cardiovascular COALESCE is arguably **faithful**, and HC-2 and
+HC-30 currently apply one rule to both kinds. Decision 0005's sweeping "absent ⇒ unknown"
+holds for measurements and is wrong for administrations — a blanket rule with a list of
+exceptions would be unprincipled, whereas a carve-out keyed to the variable's *kind* is
+checkable and belongs in the event-table schema. **This is a semantics question, so it is
+dore's**; nothing in the corpus settles it. It also touches the planned event table
+`(patient, stay, variable, time, value)`, which currently has no place to record which kind
+a variable is.
+
 ### R9. Decision 0004 mandates a tie-break key HC-27 forbids. CONFIRMED-SELF
 
 0004's mandatory canonical form is `ordered by suspected_infection_time, antibiotic_time,
@@ -466,6 +485,11 @@ lists divergences.
   references.
 
 ## Next actions
+
+**The three blockers are independent.** Fixing R1 (the baseline mandate) and R3 (the SAPS II
+note) does **not** repair R2 — HC-29 needs its own rewrite. Do not let the Sepsis-3 card's
+"Read this first" block be corrected once and assumed clean; all three of its numbered
+claims are separately affected.
 
 1. dore signs off on R1–R17, then the Tier 1 fixes land — ideally in one branch per tier so
    each gets reviewed.
