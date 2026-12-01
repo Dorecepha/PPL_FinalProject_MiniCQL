@@ -177,6 +177,10 @@ no row at all." SIRS-0 and qSOFA-0 are the *same* convention. Repeated in
 trivial, reputationally not: a count wrong in the clause listing its own members, in the
 document the corpus cites for counts.
 
+**Suggested wording:** "three criteria, two conventions, and the third loses information."
+That keeps the real point — Sepsis-3's absent row conflates false with never-evaluated —
+without the miscount.
+
 ### R7. Decision 0003's own band example reproduces HC-34. CONFIRMED-SELF
 
 The canonical example is `>= 5.0 -> 4 / 3.5 .. 4.9 -> 3 / 2.0 .. 3.4 -> 2 / 1.2 .. 1.9 -> 1
@@ -222,6 +226,10 @@ Why even argues *from* that imputation *to* mandating the key.
 Also: the declared event table is `(patient, stay, variable, time, value)` with nothing
 imputed. None of `suspected_infection_time`, `antibiotic_time` or `culture_time` is
 MiniCQL-expressible; they are columns of a derived mimic-code table.
+
+**Minimum fix:** drop `culture_time` from the canonical order, or restrict `ordered by` to
+quantities the event table can express. The second is the better rule, because it makes the
+constraint checkable rather than relying on an author remembering HC-27.
 
 **Survives:** the statement-vs-expression decision itself. `define sepsis3` plus
 `onset sepsis3_onset: earliest time when sepsis3` compose cleanly, the two-type discipline
@@ -368,6 +376,27 @@ is unwritten, and the grammar implements none of them.** `MiniCQLParser.g4` has 
 `is missing`, the one construct `coverage.md` §4 says the corpus does **not** earn, and none
 of the four §4 says the corpus **forces** (window/bin inclusivity, `ordered by`, `assume`,
 the absent-result rule). Eight accepted decisions, zero expressible.
+
+## What no pass covered — the review's own blind spots
+
+Recorded because the absence of a finding here means nobody looked, not that the material is
+sound. The adversarial reviewer volunteered these when asked what it did not reach.
+
+| Area | Status | Consequence |
+| --- | --- | --- |
+| `blood_differential.sql`, and `first_day_lab.sql` beyond its window and join lines | **Not audited by anyone** | **HC-12** (data sources and plausibility filters) and **V4** in `rules/cards/sirs.md` (the bands denominator — "percent of what?") rest on the original pass alone. V4 feeds the SIRS C4c threshold |
+| MIMIC-IV `gcs.sql` | **Never read by anyone, including the reviewer** | `rules/cards/sepsis3.md` asserts "the MIMIC-IV `gcs` table carries the same sedation handling as MIMIC-III". Unverified and load-bearing for E4, and for HC-29 outside qSOFA. This is R16b |
+| Seymour 2016 beyond the suspected-infection window | Not re-read | **HC-16**'s derivation-window claims rest on the mechanical quote check alone, with no second reading of the surrounding context |
+| `icustay_hourly.sql` | Reviewer could not fetch it (no network, API rate-limited) and marked R11 SUSPECTED | I fetched and confirmed it afterwards — R11 is CONFIRMED-SELF. Noted so the two accounts are not read as disagreeing |
+
+The first three are the ones to close before the report, and the cheapest is MIMIC-IV
+`gcs.sql`: one file, and it decides whether E4 stands at all.
+
+**A useful characterisation the reviewer offered of its own findings:** in R1, R3, R4 and
+R14, *the quoted lines are correct but the surrounding lines change their meaning*. That is
+the specific failure mode a mechanical citation check cannot catch — every quote verified
+verbatim, and four of them still misrepresented their source. Worth one line in the report's
+methodology, and worth remembering as the limit of the scripted pass.
 
 ## Live false claims — read before citing anything
 
