@@ -1,0 +1,1 @@
+(program (statement (define define X : (expr (expr (andExpr (andExpr (notExpr (atom a))) and (notExpr (atom b)))) or (andExpr (notExpr (atom c)))))) <EOF>)
