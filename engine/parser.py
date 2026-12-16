@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 from antlr4 import ParseTreeVisitor
 
 from engine.ast import (
-    Aggregate, Binary, BooleanLiteral, Default, Definition, Location, MissingTest, Name,
-    Negation, NumberLiteral, Program, Threshold, TimeBound,
+    Aggregate, BandScore, Binary, BooleanLiteral, Default, Definition, Location, MissingTest,
+    Name, Negation, NumberLiteral, Program, ScoreBand, Threshold, TimeBound,
 )
 
 if TYPE_CHECKING:
@@ -35,12 +35,35 @@ class _AstBuilder(ParseTreeVisitor):
         for statement in ctx.statement():
             if statement.define() is not None:
                 definitions.append(self.visit(statement.define()))
+            elif statement.score() is not None:
+                definitions.append(self.visit(statement.score()))
             else:
                 reports.extend(_name(node) for node in statement.report().ID())
         return Program(tuple(definitions), tuple(reports))
 
     def visitDefine(self, ctx):
         return Definition(_name(ctx.ID()), self.visit(ctx.expr()))
+
+    def visitScore(self, ctx):
+        score = BandScore(
+            self.visit(ctx.expr()), tuple(self.visit(band) for band in ctx.band()),
+            _location(ctx.SCORE().symbol),
+        )
+        return Definition(_name(ctx.ID()), score)
+
+    def visitBand(self, ctx):
+        lower = ctx.lowerEdge().signedNumber()
+        upper = ctx.upperEdge().signedNumber()
+        return ScoreBand(
+            self.visit(lower) if lower is not None else None,
+            self.visit(upper) if upper is not None else None,
+            ctx.LBRACKET() is not None, ctx.RBRACKET() is not None,
+            _number(ctx.NUM()), _location(ctx.start),
+        )
+
+    def visitSignedNumber(self, ctx):
+        value = Decimal(ctx.NUM().getText())
+        return value.copy_negate() if ctx.MINUS() is not None else value
 
     def visitExpr(self, ctx):
         if ctx.DEFAULT() is not None:

@@ -38,6 +38,12 @@ and use Kleene missingness. The caller supplies the cohort and snapshot
 selection. See [decision 0006](../decisions/0006-two-qsofa-mentation-rules.md)
 and the [paired execution tests](../tests/test_qsofa_corpus.py).
 
+The [SOFA coagulation component](core/sofa_coagulation.cql) scores a supplied
+platelet value using the intervals from [Singer et al., Table 1](https://jamanetwork.com/journals/jama/fullarticle/2492881).
+Its [band score tests](../tests/test_band_scores.py) cover both sides of each
+cutoff, unknown inputs, and invalid tables. The rule reports the component
+score for the supplied snapshot.
+
 **Septic shock is out of scope.** Its definition requires "adequate fluid resuscitation"
 (Singer 2016 Box 3, p. 805), which no structured field records, so no rule could state it
 honestly. Recorded here and in `coverage.md` §3 so the exclusion is cited rather than

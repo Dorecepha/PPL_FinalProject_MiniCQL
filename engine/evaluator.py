@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Literal, cast
 
-from engine.ast import Aggregate, Binary, BooleanLiteral, Default, Expr, MissingTest, Name
+from engine.ast import Aggregate, BandScore, Binary, BooleanLiteral, Default, Expr, MissingTest, Name
 from engine.ast import Negation, NumberLiteral
 from engine.ast import Threshold, TimeBound
 from engine.checker import CheckedProgram, Input
@@ -65,6 +65,21 @@ def _resolve_bound(bound: TimeBound, stay: Stay) -> datetime | None:
         return None
 
 
+def _score(expr: BandScore, value: Number) -> Number:
+    if value is None:
+        return None
+    for band in expr.bands:
+        above_lower = (
+            band.lower is None or value > band.lower or (band.include_lower and value == band.lower)
+        )
+        below_upper = (
+            band.upper is None or value < band.upper or (band.include_upper and value == band.upper)
+        )
+        if above_lower and below_upper:
+            return int(band.points.value)
+    return None
+
+
 def _evaluate(expr: Expr, values: Mapping[str, Scalar], stay: Stay) -> Scalar:
     match expr:
         case Name():
@@ -74,6 +89,8 @@ def _evaluate(expr: Expr, values: Mapping[str, Scalar], stay: Stay) -> Scalar:
         case Default():
             value = _evaluate(expr.value, values, stay)
             return _evaluate(expr.fallback, values, stay) if value is None else value
+        case BandScore():
+            return _score(expr, cast(Number, _evaluate(expr.operand, values, stay)))
         case Aggregate():
             window = TimeWindow(
                 _resolve_bound(expr.start, stay), _resolve_bound(expr.end, stay),

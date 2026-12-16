@@ -83,9 +83,26 @@ class Aggregate:
     location: Location
 
 
+@dataclass(frozen=True, slots=True)
+class ScoreBand:
+    lower: Decimal | None
+    upper: Decimal | None
+    include_lower: bool
+    include_upper: bool
+    points: NumberLiteral
+    location: Location
+
+
+@dataclass(frozen=True, slots=True)
+class BandScore:
+    operand: Expr
+    bands: tuple[ScoreBand, ...]
+    location: Location
+
+
 Expr: TypeAlias = (
     Name | NumberLiteral | BooleanLiteral | Binary | Negation | Default
-    | Threshold | MissingTest | Aggregate
+    | Threshold | MissingTest | Aggregate | BandScore
 )
 
 

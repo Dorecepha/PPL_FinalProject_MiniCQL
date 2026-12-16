@@ -8,8 +8,9 @@ parser grammar MiniCQLParser;
 options { tokenVocab = MiniCQLLexer; }
 
 program     : statement+ EOF ;
-statement   : define | report ;
+statement   : define | score | report ;
 define      : DEFINE ID COLON expr ;
+score       : SCORE ID FROM expr COLON band+ ;
 report      : REPORT ID (COMMA ID)* ;
 
 expr        : expr OR andExpr | expr DEFAULT expr | andExpr ;
@@ -26,3 +27,7 @@ atLeast     : AT LEAST NUM OF LPAREN expr (COMMA expr)* RPAREN ;
 aggregate   : (MIN | MAX) ID WITHIN window ;
 window      : (LBRACKET | LPAREN) timeBound COMMA timeBound (RBRACKET | RPAREN) ;
 timeBound   : ID ((PLUS | MINUS) NUM HOURS)? ;
+band        : (LBRACKET | LPAREN) lowerEdge COMMA upperEdge (RBRACKET | RPAREN) ARROW NUM ;
+lowerEdge   : signedNumber | MINUS INF ;
+upperEdge   : signedNumber | PLUS INF ;
+signedNumber : (PLUS | MINUS)? NUM ;

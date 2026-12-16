@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
-from engine.ast import Aggregate, Binary, BooleanLiteral, Default, Definition, Expr
+from engine.ast import Aggregate, BandScore, Binary, BooleanLiteral, Default, Definition, Expr
 from engine.ast import Location, MissingTest, Name, Negation
 from engine.ast import NumberLiteral, Program, Threshold
 
@@ -94,6 +94,8 @@ class _Checker:
                 return self.check_default(expr)
             case Aggregate():
                 return self.check_aggregate(expr)
+            case BandScore():
+                return self.check_bands(expr)
             case Negation():
                 self.require_boolean(expr.operand)
             case MissingTest():
@@ -163,6 +165,32 @@ class _Checker:
             "default can change known results as data is filled in", "warning",
         ))
         return Input(value.kind, value.unit or fallback.unit)
+
+    def check_bands(self, expr: BandScore) -> Input:
+        operand = self.infer(expr.operand)
+        if operand is not None and operand.kind != "num":
+            self.error(expr.operand.location, "score requires a numeric source")
+        for band in expr.bands:
+            if (band.lower is None and band.include_lower) or (
+                band.upper is None and band.include_upper
+            ):
+                self.error(band.location, "an unbounded band endpoint must be open")
+            if band.lower is not None and band.upper is not None and (
+                band.lower > band.upper
+                or (band.lower == band.upper and not (band.include_lower and band.include_upper))
+            ):
+                self.error(band.location, "score band is empty or reversed")
+            if band.points.value != band.points.value.to_integral_value():
+                self.error(band.points.location, "score points must be a nonnegative integer")
+
+        for left, right in zip(expr.bands, expr.bands[1:]):
+            if left.upper is None or right.lower is None or left.upper > right.lower:
+                self.error(right.location, "score bands overlap or are out of order")
+            elif left.upper < right.lower or not (left.include_upper or right.include_lower):
+                self.error(right.location, "gap between score bands")
+            elif left.include_upper and right.include_lower:
+                self.error(right.location, "score bands overlap at the shared endpoint")
+        return _NUM
 
 
 def check(
