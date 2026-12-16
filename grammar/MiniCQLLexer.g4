@@ -27,6 +27,14 @@ SCORE   : 'score' ;
 FROM    : 'from' ;
 INF     : 'inf' ;
 SUM     : 'sum' ;
+ASSUME  : 'assume' ;
+ONSET   : 'onset' ;
+EARLIEST : 'earliest' ;
+TIME     : 'time' ;
+WHEN     : 'when' ;
+ORDERED  : 'ordered' ;
+BY       : 'by' ;
+RETURN   : 'return' ;
 
 GE      : '>=' ;
 LE      : '<=' ;

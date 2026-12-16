@@ -8,8 +8,9 @@ from typing import TYPE_CHECKING
 from antlr4 import ParseTreeVisitor
 
 from engine.ast import (
-    Aggregate, BandScore, Binary, BooleanLiteral, Default, Definition, Location, MissingTest,
-    Name, Negation, NumberLiteral, NumericReduction, Program, ScoreBand, Threshold, TimeBound,
+    Aggregate, Assumption, BandScore, Binary, BooleanLiteral, Default, Definition, Location,
+    MissingTest, Name, Negation, NumberLiteral, NumericReduction, Onset, OnsetWindow, Program,
+    ScoreBand, Threshold, TimeBound,
 )
 
 if TYPE_CHECKING:
@@ -32,14 +33,43 @@ class _AstBuilder(ParseTreeVisitor):
     def visitProgram(self, ctx):
         definitions = []
         reports = []
+        assumptions = []
+        onsets = []
         for statement in ctx.statement():
             if statement.define() is not None:
                 definitions.append(self.visit(statement.define()))
             elif statement.score() is not None:
                 definitions.append(self.visit(statement.score()))
+            elif statement.assumption() is not None:
+                assumptions.append(self.visit(statement.assumption()))
+            elif statement.onset() is not None:
+                onsets.append(self.visit(statement.onset()))
             else:
                 reports.extend(_name(node) for node in statement.report().ID())
-        return Program(tuple(definitions), tuple(reports))
+        return Program(tuple(definitions), tuple(reports), tuple(assumptions), tuple(onsets))
+
+    def visitAssumption(self, ctx):
+        constant = ctx.constant()
+        return Assumption(_name(ctx.ID()), self.visit(constant))
+
+    def visitConstant(self, ctx):
+        number = ctx.signedNumber()
+        if number is not None:
+            return NumberLiteral(self.visit(number), _location(ctx.start))
+        return BooleanLiteral(ctx.TRUE() is not None, _location(ctx.start))
+
+    def visitOnset(self, ctx):
+        order = tuple(_name(key.ID()) for key in ctx.orderKey())
+        output_time = _name(ctx.ID(1)) if ctx.RETURN() is not None else order[0]
+        window = self.visit(ctx.onsetWindow()) if ctx.onsetWindow() is not None else None
+        return Onset(_name(ctx.ID(0)), self.visit(ctx.expr()), order, output_time, window)
+
+    def visitOnsetWindow(self, ctx):
+        window = ctx.window()
+        return OnsetWindow(
+            _name(ctx.ID()), self.visit(window.timeBound(0)), self.visit(window.timeBound(1)),
+            window.LBRACKET() is not None, window.RBRACKET() is not None,
+        )
 
     def visitDefine(self, ctx):
         return Definition(_name(ctx.ID()), self.visit(ctx.expr()))

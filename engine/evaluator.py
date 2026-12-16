@@ -1,20 +1,27 @@
 """Evaluate checked core programs on per-stay inputs."""
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from decimal import MAX_EMAX, MIN_EMIN, Decimal, localcontext
 from typing import Literal, cast
 
 from engine.ast import Aggregate, BandScore, Binary, BooleanLiteral, Default, Expr, MissingTest, Name
 from engine.ast import Negation, NumberLiteral, NumericReduction
-from engine.ast import Threshold, TimeBound
+from engine.ast import Onset, Threshold, TimeBound
 from engine.checker import CheckedProgram, Input
 from engine.logic import Number, Truth, at_least, compare, logical_and, logical_not, logical_or
-from engine.windows import TimedValue, TimeWindow, maximum, minimum
+from engine.windows import TimedValue, TimeWindow, _comparison_time, maximum, minimum
 
 
 Scalar = Number | Truth
+ReportValue = Scalar | datetime
+
+
+@dataclass(frozen=True, slots=True)
+class Candidate:
+    values: Mapping[str, Scalar]
+    anchors: Mapping[str, datetime | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,15 +30,17 @@ class Stay:
     stay: str
     values: Mapping[str, Scalar]
     series: Mapping[str, Sequence[TimedValue]] = field(default_factory=dict, kw_only=True)
-    anchors: Mapping[str, datetime] = field(default_factory=dict, kw_only=True)
+    anchors: Mapping[str, datetime | None] = field(default_factory=dict, kw_only=True)
+    candidates: Sequence[Candidate] = field(default_factory=tuple, kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
 class StayResult:
     patient: str
     stay: str
-    reports: dict[str, Scalar]
+    reports: dict[str, ReportValue]
     sub_rules: dict[str, Scalar]
+    assumptions: dict[str, Scalar] = field(default_factory=dict, kw_only=True)
 
 
 def _is_number(value: object) -> bool:
@@ -51,12 +60,17 @@ def _read_input(stay: Stay, name: str, spec: Input) -> Scalar:
     return value
 
 
+def _read_time(stay: Stay, name: str) -> datetime | None:
+    time = stay.anchors.get(name)
+    if time is not None and not isinstance(time, datetime):
+        raise TypeError(f"anchor {name!r} requires an exact datetime")
+    return time
+
+
 def _resolve_bound(bound: TimeBound, stay: Stay) -> datetime | None:
-    time = stay.anchors.get(bound.anchor.text)
+    time = _read_time(stay, bound.anchor.text)
     if time is None:
         return None
-    if not isinstance(time, datetime):
-        raise TypeError(f"anchor {bound.anchor.text!r} requires an exact datetime")
     try:
         if time.utcoffset() is not None:
             time = time.astimezone(timezone.utc)
@@ -149,6 +163,62 @@ def _evaluate(expr: Expr, values: Mapping[str, Scalar], stay: Stay) -> Scalar:
     raise TypeError(f"unsupported expression {expr!r}")
 
 
+def _evaluate_definitions(
+    program: CheckedProgram, stay: Stay, assumptions: Mapping[str, Scalar]
+) -> tuple[dict[str, Scalar], dict[str, Scalar]]:
+    values = {
+        name: _read_input(stay, name, spec)
+        for name, spec in program.inputs
+        if spec.kind in ("bool", "num")
+    }
+    values.update(assumptions)
+    sub_rules = {}
+    for definition in program.definitions:
+        name = definition.name.text
+        value = _evaluate(definition.expression, values, stay)
+        values[name] = value
+        sub_rules[name] = value
+    return values, sub_rules
+
+
+def _in_onset_window(onset: Onset, candidate: Stay) -> bool:
+    spec = onset.window
+    if spec is None:
+        return True
+    timestamp = _read_time(candidate, spec.time.text)
+    if timestamp is None:
+        return False
+    window = TimeWindow(
+        _resolve_bound(spec.start, candidate), _resolve_bound(spec.end, candidate),
+        include_start=spec.include_start, include_end=spec.include_end,
+    )
+    return bool(window.select(((timestamp, None),)))
+
+
+def _evaluate_onsets(
+    program: CheckedProgram, stay: Stay, assumptions: Mapping[str, Scalar]
+) -> dict[str, datetime | None]:
+    best = {}
+    for record in stay.candidates:
+        candidate = replace(
+            stay, values={**stay.values, **record.values}, anchors={**stay.anchors, **record.anchors}
+        )
+        values, _ = _evaluate_definitions(program, candidate, assumptions)
+        for onset in program.onsets:
+            if _evaluate(onset.predicate, values, candidate) is not True:
+                continue
+            primary = _read_time(candidate, onset.order[0].text)
+            if primary is None or not _in_onset_window(onset, candidate):
+                continue
+            times = (_read_time(candidate, key.text) for key in onset.order)
+            order = tuple((time is None, _comparison_time(time) if time is not None else None)
+                          for time in times)
+            name = onset.name.text
+            if name not in best or order < best[name][0]:
+                best[name] = (order, _read_time(candidate, onset.output_time.text))
+    return {onset.name.text: best.get(onset.name.text, (None, None))[1] for onset in program.onsets}
+
+
 def evaluate(
     program: CheckedProgram, stays: Iterable[Stay], mode: Literal["default", "mimic"] = "default"
 ) -> list[StayResult]:
@@ -156,19 +226,13 @@ def evaluate(
     if mode not in ("default", "mimic"):
         raise ValueError(f"unsupported evaluation mode {mode!r}")
 
+    assumptions = {item.name.text: item.value.value for item in program.assumptions}
     results = []
     for stay in stays:
-        values = {
-            name: _read_input(stay, name, spec)
-            for name, spec in program.inputs
-            if spec.kind in ("bool", "num")
-        }
-        sub_rules = {}
-        for definition in program.definitions:
-            name = definition.name.text
-            value = _evaluate(definition.expression, values, stay)
-            values[name] = value
-            sub_rules[name] = value
-        reports = {name.text: sub_rules[name.text] for name in program.reports}
-        results.append(StayResult(stay.patient, stay.stay, reports, sub_rules))
+        _, sub_rules = _evaluate_definitions(program, stay, assumptions)
+        report_values: dict[str, ReportValue] = dict(sub_rules)
+        if program.onsets:
+            report_values.update(_evaluate_onsets(program, stay, assumptions))
+        reports = {name.text: report_values[name.text] for name in program.reports}
+        results.append(StayResult(stay.patient, stay.stay, reports, sub_rules, assumptions=dict(assumptions)))
     return results

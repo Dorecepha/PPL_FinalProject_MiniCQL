@@ -8,10 +8,16 @@ parser grammar MiniCQLParser;
 options { tokenVocab = MiniCQLLexer; }
 
 program     : statement+ EOF ;
-statement   : define | score | report ;
+statement   : define | score | assumption | onset | report ;
 define      : DEFINE ID COLON expr ;
 score       : SCORE ID FROM expr COLON band+ ;
 report      : REPORT ID (COMMA ID)* ;
+assumption  : ASSUME ID EQ constant ;
+constant    : signedNumber | TRUE | FALSE ;
+onset       : ONSET ID COLON EARLIEST TIME WHEN expr onsetWindow?
+              ORDERED BY orderKey (COMMA orderKey)* (RETURN ID)? ;
+onsetWindow : AT ID WITHIN window ;
+orderKey    : ID ;
 
 expr        : expr OR andExpr | expr DEFAULT expr | andExpr ;
 andExpr     : andExpr AND notExpr | notExpr ;

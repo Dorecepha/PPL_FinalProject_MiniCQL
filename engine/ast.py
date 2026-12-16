@@ -120,6 +120,32 @@ class Definition:
 
 
 @dataclass(frozen=True, slots=True)
+class Assumption:
+    name: Name
+    value: NumberLiteral | BooleanLiteral
+
+
+@dataclass(frozen=True, slots=True)
+class OnsetWindow:
+    time: Name
+    start: TimeBound
+    end: TimeBound
+    include_start: bool
+    include_end: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Onset:
+    name: Name
+    predicate: Expr
+    order: tuple[Name, ...]
+    output_time: Name
+    window: OnsetWindow | None
+
+
+@dataclass(frozen=True, slots=True)
 class Program:
     definitions: tuple[Definition, ...]
     reports: tuple[Name, ...]
+    assumptions: tuple[Assumption, ...] = ()
+    onsets: tuple[Onset, ...] = ()
