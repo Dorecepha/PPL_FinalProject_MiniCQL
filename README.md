@@ -35,9 +35,9 @@ a network connection and Java.
 Run `gen_parser` again after every grammar change. The generated parser goes to
 `engine/generated/`, which is not committed; CI regenerates it.
 
-A fresh clone should end with **4 passing tests**. If you see `1 passed, 1 skipped`, the
-parser has not been generated yet — the skip message tells you so, and `pytest` alone never
-generates it.
+Generate the parser before running the full suite. Until then, pytest runs the
+scalar checks and reports skips for the lexer and parser suites. Keep
+`antlr4` on `PATH` during pytest so the ambiguity test can generate its fixture.
 
 ### If something fails
 
@@ -45,7 +45,7 @@ generates it.
 | --- | --- |
 | `antlr4: command not found` | The virtual environment is not active. Activate it (above) |
 | `Permission denied` on `scripts/gen_parser.sh` | Run it as `bash scripts/gen_parser.sh` |
-| `1 passed, 1 skipped` | Normal before `gen_parser`; run it |
+| Tests report missing generated lexer or parser files | Run the parser generation command above |
 | ANTLR complains about a serialized ATN version | A different ANTLR version was used. Tool and runtime must both be 4.9.2 — see `decisions/0002-antlr-4.9.2.md`, and never pass another `-v` |
 
 ## Layout

@@ -16,7 +16,7 @@ leader's approval (dore).
 4. Run locally before pushing, with the virtual environment active:
    ```bash
    bash scripts/gen_parser.sh   # after any grammar change
-   pytest                       # a clean checkout should show 4 passed
+   pytest                       # run the full suite after generation
    ```
 5. Open a pull request into `main` and fill in the checklist.
 6. Someone who didn't write it reviews it. CI must be green before merging.
