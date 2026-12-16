@@ -27,12 +27,16 @@ Both the [windowed SIRS rule](core/sirs_windowed.cql) and the
 window and per-variable extrema. The first uses Kleene missingness and the
 second declares the reference's component defaults. The
 [synthetic DuckDB comparison](../tests/test_sirs_reference.py) checks the raw
-components and the contributions to the total. The real-data P7 comparison
-requires the demo mappings and pinned reference export.
+components and the contributions to the total. The
+[real-data P7 comparison](../evidence/differential/README.md#mimic-iv-demo-22-result)
+records the demo results and reproduction command.
 
-qSOFA appears **twice**, as `qsofa_consensus` (GCS < 15) and `qsofa_seymour` (GCS ≤ 13),
-because the two primary sources disagree and neither is "the" qSOFA — see
-`decisions/0006-two-qsofa-mentation-rules.md`.
+The qSOFA corpus contains [qsofa_consensus](core/qsofa_consensus.cql)
+(GCS < 15) and [qsofa_seymour](core/qsofa_seymour.cql) (GCS ≤ 13).
+Both rules take a supplied snapshot from the suspected-infection cohort
+and use Kleene missingness. The caller supplies the cohort and snapshot
+selection. See [decision 0006](../decisions/0006-two-qsofa-mentation-rules.md)
+and the [paired execution tests](../tests/test_qsofa_corpus.py).
 
 **Septic shock is out of scope.** Its definition requires "adequate fluid resuscitation"
 (Singer 2016 Box 3, p. 805), which no structured field records, so no rule could state it
