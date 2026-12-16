@@ -100,9 +100,15 @@ class BandScore:
     location: Location
 
 
+@dataclass(frozen=True, slots=True)
+class NumericSum:
+    operands: tuple[Expr, ...]
+    location: Location
+
+
 Expr: TypeAlias = (
     Name | NumberLiteral | BooleanLiteral | Binary | Negation | Default
-    | Threshold | MissingTest | Aggregate | BandScore
+    | Threshold | MissingTest | Aggregate | BandScore | NumericSum
 )
 
 

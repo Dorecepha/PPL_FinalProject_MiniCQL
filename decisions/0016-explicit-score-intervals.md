@@ -15,6 +15,11 @@ ascending order and cover each value exactly once. The checker rejects empty
 or reversed bands, gaps, and overlaps. An absent or out-of-domain value
 yields unknown. A caller can apply a default to the resulting score.
 
+The companion expression `sum of (...)` adds a nonempty list of numeric
+operands with compatible units. Each position contributes once, including
+repeated references. The sum is unknown if any operand is unknown. The
+lexer reserves `sum`.
+
 ## Why
 
 Explicit intervals let the checker find gaps even when a measurement has

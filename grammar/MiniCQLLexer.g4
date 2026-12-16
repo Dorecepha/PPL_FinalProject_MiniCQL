@@ -26,6 +26,7 @@ FALSE   : 'false' ;
 SCORE   : 'score' ;
 FROM    : 'from' ;
 INF     : 'inf' ;
+SUM     : 'sum' ;
 
 GE      : '>=' ;
 LE      : '<=' ;

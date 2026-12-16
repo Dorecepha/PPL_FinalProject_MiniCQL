@@ -3,11 +3,11 @@
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import MAX_EMAX, MIN_EMIN, Decimal, localcontext
 from typing import Literal, cast
 
 from engine.ast import Aggregate, BandScore, Binary, BooleanLiteral, Default, Expr, MissingTest, Name
-from engine.ast import Negation, NumberLiteral
+from engine.ast import Negation, NumberLiteral, NumericSum
 from engine.ast import Threshold, TimeBound
 from engine.checker import CheckedProgram, Input
 from engine.logic import Number, Truth, at_least, compare, logical_and, logical_not, logical_or
@@ -82,6 +82,27 @@ def _score(expr: BandScore, value: Number) -> Number:
     return None
 
 
+def _sum_values(operands: Iterable[Number]) -> Number:
+    terms = []
+    for value in operands:
+        if value is None:
+            return None
+        if value != 0:
+            terms.append(value)
+    if all(isinstance(value, int) for value in terms):
+        return sum(terms)
+
+    decimals = [Decimal(value) for value in terms]
+    low = min(value.as_tuple().exponent for value in decimals)
+    high = max(value.adjusted() for value in decimals)
+    # Cover all aligned digits, including room for a carry from adding terms.
+    with localcontext() as ctx:
+        ctx.prec = high - low + 1 + len(str(len(decimals)))
+        ctx.Emax = MAX_EMAX
+        ctx.Emin = MIN_EMIN
+        return sum(decimals, Decimal(0))
+
+
 def _evaluate(expr: Expr, values: Mapping[str, Scalar], stay: Stay) -> Scalar:
     match expr:
         case Name():
@@ -93,6 +114,8 @@ def _evaluate(expr: Expr, values: Mapping[str, Scalar], stay: Stay) -> Scalar:
             return _evaluate(expr.fallback, values, stay) if value is None else value
         case BandScore():
             return _score(expr, cast(Number, _evaluate(expr.operand, values, stay)))
+        case NumericSum():
+            return _sum_values(cast(Number, _evaluate(operand, values, stay)) for operand in expr.operands)
         case Aggregate():
             window = TimeWindow(
                 _resolve_bound(expr.start, stay), _resolve_bound(expr.end, stay),
