@@ -1,4 +1,4 @@
-# 0003. Lexer Overlap and Tie-Breaking for Keywords, Identifiers, and Comparison Operators
+# 0013. Lexer Overlap and Tie-Breaking for Keywords, Identifiers, and Comparison Operators
 
 Status: pending the instructor's answer
 
@@ -19,4 +19,6 @@ Keep the current rule ordering and longest-match behavior in `grammar/MiniCQLLex
 ## Alternatives considered
 
 - Reordering `ID` before keywords or writing explicit exclusion predicates in `ID`: rejected for now because it would break keyword recognition on exact keyword inputs and lacks instructor sign-off.
-- Treating whitespace-separated `'>'` and `'='` as `GE`: rejected because whitespace is skipped (`WS -> skip`) and longest-match applies per contiguous lexeme.[cite: 14, 15]
+- Treating whitespace-separated `'>'` and `'='` as `GE`: longest-match
+  applies within a contiguous lexeme. Skipping whitespace does not combine
+  the two resulting tokens.

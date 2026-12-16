@@ -5,11 +5,13 @@ ANTLR ambiguity diagnostics, DuckDB differential against mimic-code, Z3 witnesse
 mutation testing and the clinician prediction check. Each check's script and its
 saved output live here.
 
-The scalar P1 truth-table checks run in [test_core_logic.py](../tests/test_core_logic.py).
+The [P1 truth-table checks](../tests/test_p1_kleene.py) run against the scalar
+logic API. The [P1 evidence record](p1_kleene/README.md) records the source and
+manual check.
 The [Z3 refinement checks](../tests/test_refinement.py) cover the Kleene
 connectives, numeric comparisons, arbitrary threshold cardinality, and
-counterexamples for missingness and Boolean defaults. Run both with
-`python -m pytest tests/test_core_logic.py tests/test_refinement.py`.
+counterexamples for missingness and Boolean defaults. Run the scalar checks with
+`python -m pytest tests/test_p1_kleene.py tests/test_core_logic.py tests/test_refinement.py`.
 
 The [Stage 1 audit disposition](stage1-audit-disposition.md) records proposed
 corrections, source anchors, and the remaining P10 questions.

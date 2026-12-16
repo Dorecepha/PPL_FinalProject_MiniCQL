@@ -1,4 +1,5 @@
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -10,22 +11,18 @@ pytest.importorskip(
     reason="parser not generated yet: run scripts/gen_parser.sh",
 )
 
-SIRS = """define temp_flag: temp > 38 or temp < 36
-define hr_flag: hr > 90
-define resp_flag: resp > 20 or paco2 < 32
-define wbc_flag: wbc > 12 or wbc < 4 or bands > 10
-define sirs: at least 2 of (temp_flag, hr_flag, resp_flag, wbc_flag)
-report sirs
-"""
+SIRS = Path(__file__).resolve().parents[1] / "rules" / "core" / "sirs.cql"
 
 
 @pytest.mark.parametrize("malformed", [False, True], ids=["synthetic-stay", "lexical-error"])
 def test_core_sirs_pipeline(malformed):
-    text = SIRS.replace("resp > 20", "resp @ > 20") if malformed else SIRS
+    text = SIRS.read_text(encoding="utf-8")
+    if malformed:
+        text = text.replace("resp > 20", "resp @ > 20")
     program, diagnostics = engine.parse(text)
     if malformed:
         assert program is None
-        assert [(d.line, d.column, d.phase) for d in diagnostics] == [(3, 23, "lexical")]
+        assert [(d.line, d.column, d.phase) for d in diagnostics] == [(3, 24, "lexical")]
         return
 
     assert diagnostics == []
@@ -45,15 +42,27 @@ def test_core_sirs_pipeline(malformed):
             {"temp": Decimal("38.0"), "hr": 104, "resp": 18, "wbc": 8, "bands": 2},
         ),
         engine.Stay("p1", "stay2", {}),
+        engine.Stay(
+            "p2", "stay3", {"temp": 37, "hr": 104, "resp": 18, "paco2": 31,
+                           "wbc": 8, "bands": 2},
+        ),
+        engine.Stay(
+            "p3", "stay4", {"temp": 37, "hr": 104, "resp": 18, "paco2": 40,
+                           "wbc": 8, "bands": 11},
+        ),
     ]
-    result, empty = engine.evaluate(checked, stays, "default")
+    result, empty, low_paco2, high_bands = engine.evaluate(checked, stays, "default")
     assert (result.patient, result.stay) == ("p1", "stay1")
-    assert result.reports == {"sirs": None}
+    assert result.reports == {"SIRS": None}
     assert result.sub_rules == {
-        "temp_flag": False, "hr_flag": True, "resp_flag": None, "wbc_flag": False, "sirs": None,
+        "Fever": False, "FastHeart": True, "FastBreath": None, "BadWBC": False, "SIRS": None,
     }
     assert (empty.patient, empty.stay) == ("p1", "stay2")
     assert all(value is None for value in empty.sub_rules.values())
+    assert low_paco2.reports == {"SIRS": True}
+    assert low_paco2.sub_rules["FastBreath"] is True
+    assert high_bands.reports == {"SIRS": True}
+    assert high_bands.sub_rules["BadWBC"] is True
 
 
 @pytest.mark.parametrize(

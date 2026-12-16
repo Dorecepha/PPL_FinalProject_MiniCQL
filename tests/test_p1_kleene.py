@@ -2,21 +2,15 @@
 
 Specification: HL7 CQL 2.0.0 Reference, Appendix B (Logical Operators),
 Tables 9-A (and), 9-B (not), and 9-C (or):
-https://cql.hl7.org/09-b-cqlreference.html
+https://cql.hl7.org/R2/09-b-cqlreference.html#logical-operators
 
-All 21 cases (9 and + 9 or + 3 not) are listed explicitly from the spec,
-not computed. This module skips cleanly until `engine.logic` is implemented.
+All 21 expected results come from the specification.
 """
 import pytest
 
-pytest.importorskip(
-    "engine.logic",
-    reason="engine.logic not implemented yet (waiting for evaluator)",
-)
+from engine.logic import logical_and, logical_not, logical_or
 
-from engine.logic import TV, and3, not3, or3  # noqa: E402
-
-T, F, U = TV.T, TV.F, TV.U
+T, F, U = True, False, None
 
 # 9 cases for Kleene conjunction (HL7 CQL 2.0.0, Table 9-A)
 AND_CASES = [
@@ -55,25 +49,25 @@ NOT_CASES = [
 @pytest.mark.parametrize(
     "a,b,expected",
     AND_CASES,
-    ids=[f"{a.name}_and_{b.name}" for a, b, _ in AND_CASES],
+    ids=[f"{a!r}_and_{b!r}" for a, b, _ in AND_CASES],
 )
-def test_p1_and3(a, b, expected):
-    assert and3(a, b) == expected
+def test_p1_and(a, b, expected):
+    assert logical_and(a, b) is expected
 
 
 @pytest.mark.parametrize(
     "a,b,expected",
     OR_CASES,
-    ids=[f"{a.name}_or_{b.name}" for a, b, _ in OR_CASES],
+    ids=[f"{a!r}_or_{b!r}" for a, b, _ in OR_CASES],
 )
-def test_p1_or3(a, b, expected):
-    assert or3(a, b) == expected
+def test_p1_or(a, b, expected):
+    assert logical_or(a, b) is expected
 
 
 @pytest.mark.parametrize(
     "a,expected",
     NOT_CASES,
-    ids=[f"not_{a.name}" for a, _ in NOT_CASES],
+    ids=[f"not_{a!r}" for a, _ in NOT_CASES],
 )
-def test_p1_not3(a, expected):
-    assert not3(a) == expected
+def test_p1_not(a, expected):
+    assert logical_not(a) is expected

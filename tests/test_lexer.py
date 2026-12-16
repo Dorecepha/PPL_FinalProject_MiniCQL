@@ -1,15 +1,11 @@
-import sys
-from pathlib import Path
 import pytest
 from antlr4 import InputStream
 from antlr4.error.ErrorListener import ErrorListener
 
-ROOT = Path(__file__).resolve().parents[1]
-GEN_DIR = ROOT / "engine" / "generated"
-if str(GEN_DIR) not in sys.path:
-    sys.path.insert(0, str(GEN_DIR))
-
-from MiniCQLLexer import MiniCQLLexer  # noqa: E402
+MiniCQLLexer = pytest.importorskip(
+    "engine.generated.MiniCQLLexer",
+    reason="lexer not generated yet: run scripts/gen_parser.sh",
+).MiniCQLLexer
 
 
 class CollectingErrorListener(ErrorListener):

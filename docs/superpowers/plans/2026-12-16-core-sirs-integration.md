@@ -23,3 +23,8 @@ synthetic SIRS acceptance case in the integration test.
 - [x] Implement `evaluate(program, stays, mode)` in `engine/evaluator.py`
   for scalar snapshots. Re-export the public pipeline from `engine/__init__.py`.
 - [x] Regenerate the parser and run the focused tests and full suite.
+- [x] Integrate the teammate parser, lexer, ambiguity, and P1 checks on a topic
+  branch. Run P1 against the implemented scalar API and preserve the generated
+  lexer prerequisite for lexer tests.
+- [x] Exercise the checked-in SIRS corpus rule through the public pipeline.
+  Cover an unknown result and cases where PaCO₂ or bands determines the result.
