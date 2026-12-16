@@ -55,3 +55,19 @@ respiratory or white blood cell components remain unknown under HC-2.
 Component counts can overlap within a stay. There were zero unexplained
 stays. The classifier first checks that both rules produced identical
 extrema and then applies the missing-vote and partial-input conditions.
+
+## SOFA snapshot comparison
+
+Run `python -m evidence.differential.check_sofa_snapshot` after generating
+the ANTLR parser. The runner executes the pinned SOFA query's component
+projection in DuckDB against synthetic preselected inputs, then checks
+each component and both MiniCQL snapshot totals.
+
+```text
+1188 synthetic snapshots matched all six pinned SOFA components.
+```
+
+The inputs cover each band boundary, missing values, paired respiratory
+and renal alternatives, and combined snapshots. This check exercises the
+component projection only. The 24-hour rolling maxima and Sepsis-3 row
+and onset comparison require separate checks.

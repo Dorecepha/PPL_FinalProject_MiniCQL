@@ -16,11 +16,11 @@ report      : REPORT ID (COMMA ID)* ;
 expr        : expr OR andExpr | expr DEFAULT expr | andExpr ;
 andExpr     : andExpr AND notExpr | notExpr ;
 notExpr     : NOT notExpr | atom ;
-atom        : comparison | atLeast | missingTest | aggregate | numericSum | ID | NUM | TRUE | FALSE
+atom        : comparison | atLeast | missingTest | aggregate | numericReduction | ID | NUM | TRUE | FALSE
             | LPAREN expr RPAREN ;
 
 comparison  : operand relop operand ;
-operand     : ID | NUM | aggregate | numericSum ;
+operand     : ID | NUM | aggregate | numericReduction ;
 relop       : GT | GE | LT | LE | EQ | NEQ ;
 missingTest : ID IS NOT? MISSING ;
 atLeast     : AT LEAST NUM OF LPAREN expr (COMMA expr)* RPAREN ;
@@ -31,4 +31,4 @@ band        : (LBRACKET | LPAREN) lowerEdge COMMA upperEdge (RBRACKET | RPAREN) 
 lowerEdge   : signedNumber | MINUS INF ;
 upperEdge   : signedNumber | PLUS INF ;
 signedNumber : (PLUS | MINUS)? NUM ;
-numericSum  : SUM OF LPAREN expr (COMMA expr)* RPAREN ;
+numericReduction : (SUM | MAX) OF LPAREN expr (COMMA expr)* RPAREN ;

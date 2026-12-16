@@ -6,7 +6,7 @@ from typing import Literal
 
 from engine.ast import Aggregate, BandScore, Binary, BooleanLiteral, Default, Definition, Expr
 from engine.ast import Location, MissingTest, Name, Negation
-from engine.ast import NumberLiteral, NumericSum, Program, Threshold
+from engine.ast import NumberLiteral, NumericReduction, Program, Threshold
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,8 +96,8 @@ class _Checker:
                 return self.check_aggregate(expr)
             case BandScore():
                 return self.check_bands(expr)
-            case NumericSum():
-                return self.check_sum(expr)
+            case NumericReduction():
+                return self.check_reduction(expr)
             case Negation():
                 self.require_boolean(expr.operand)
             case MissingTest():
@@ -194,17 +194,17 @@ class _Checker:
                 self.error(right.location, "score bands overlap at the shared endpoint")
         return _NUM
 
-    def check_sum(self, expr: NumericSum) -> Input:
+    def check_reduction(self, expr: NumericReduction) -> Input:
         unit = None
         for operand in expr.operands:
             actual = self.infer(operand)
             if actual is None:
                 continue
             if actual.kind != "num":
-                self.error(operand.location, "sum requires numeric operands")
+                self.error(operand.location, f"{expr.operator} requires numeric operands")
             elif actual.unit is not None:
                 if unit is not None and unit != actual.unit:
-                    self.error(operand.location, "sum requires compatible units")
+                    self.error(operand.location, f"{expr.operator} requires compatible units")
                 unit = actual.unit
         return Input("num", unit)
 

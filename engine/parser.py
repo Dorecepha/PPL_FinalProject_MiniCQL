@@ -9,7 +9,7 @@ from antlr4 import ParseTreeVisitor
 
 from engine.ast import (
     Aggregate, BandScore, Binary, BooleanLiteral, Default, Definition, Location, MissingTest,
-    Name, Negation, NumberLiteral, NumericSum, Program, ScoreBand, Threshold, TimeBound,
+    Name, Negation, NumberLiteral, NumericReduction, Program, ScoreBand, Threshold, TimeBound,
 )
 
 if TYPE_CHECKING:
@@ -108,8 +108,8 @@ class _AstBuilder(ParseTreeVisitor):
     def visitOperand(self, ctx):
         if ctx.aggregate() is not None:
             return self.visit(ctx.aggregate())
-        if ctx.numericSum() is not None:
-            return self.visit(ctx.numericSum())
+        if ctx.numericReduction() is not None:
+            return self.visit(ctx.numericReduction())
         return _number(ctx.NUM()) if ctx.NUM() is not None else _name(ctx.ID())
 
     def visitMissingTest(self, ctx):
@@ -138,8 +138,10 @@ class _AstBuilder(ParseTreeVisitor):
             offset = NumberLiteral(offset.value.copy_negate(), offset.location)
         return TimeBound(anchor, offset)
 
-    def visitNumericSum(self, ctx):
-        return NumericSum(tuple(self.visit(expr) for expr in ctx.expr()), _location(ctx.SUM().symbol))
+    def visitNumericReduction(self, ctx):
+        return NumericReduction(
+            ctx.start.text, tuple(self.visit(expr) for expr in ctx.expr()), _location(ctx.start)
+        )
 
 
 def parse(text: str) -> tuple[Program | None, list[ParseError]]:

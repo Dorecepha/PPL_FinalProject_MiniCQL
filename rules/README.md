@@ -44,6 +44,13 @@ Its [band score tests](../tests/test_band_scores.py) cover both sides of each
 cutoff, unknown inputs, and invalid tables. The rule reports the component
 score for the supplied snapshot.
 
+The [reference SOFA snapshot](core/sofa_snapshot_mimic.cql) adds all six raw
+components and two sums for preselected inputs. The first propagates
+unknown component scores. The second uses explicit zero defaults.
+[Decision 0017](../decisions/0017-reference-sofa-snapshot.md) records the
+reference choices, and the [DuckDB snapshot check](../evidence/differential/README.md#sofa-snapshot-comparison)
+checks component scores on synthetic inputs.
+
 **Septic shock is out of scope.** Its definition requires "adequate fluid resuscitation"
 (Singer 2016 Box 3, p. 805), which no structured field records, so no rule could state it
 honestly. Recorded here and in `coverage.md` §3 so the exclusion is cited rather than

@@ -7,7 +7,7 @@ from decimal import MAX_EMAX, MIN_EMIN, Decimal, localcontext
 from typing import Literal, cast
 
 from engine.ast import Aggregate, BandScore, Binary, BooleanLiteral, Default, Expr, MissingTest, Name
-from engine.ast import Negation, NumberLiteral, NumericSum
+from engine.ast import Negation, NumberLiteral, NumericReduction
 from engine.ast import Threshold, TimeBound
 from engine.checker import CheckedProgram, Input
 from engine.logic import Number, Truth, at_least, compare, logical_and, logical_not, logical_or
@@ -114,8 +114,9 @@ def _evaluate(expr: Expr, values: Mapping[str, Scalar], stay: Stay) -> Scalar:
             return _evaluate(expr.fallback, values, stay) if value is None else value
         case BandScore():
             return _score(expr, cast(Number, _evaluate(expr.operand, values, stay)))
-        case NumericSum():
-            return _sum_values(cast(Number, _evaluate(operand, values, stay)) for operand in expr.operands)
+        case NumericReduction():
+            operands = (cast(Number, _evaluate(operand, values, stay)) for operand in expr.operands)
+            return _sum_values(operands) if expr.operator == "sum" else maximum(operands)
         case Aggregate():
             window = TimeWindow(
                 _resolve_bound(expr.start, stay), _resolve_bound(expr.end, stay),
