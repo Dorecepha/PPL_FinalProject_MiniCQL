@@ -83,3 +83,19 @@ def test_earliest_rejects_date_only_ordering_input():
     ))
     with pytest.raises(TypeError, match="exact datetime"):
         engine.evaluate(program, [stay])
+
+
+def test_earliest_reports_the_primary_key_by_default():
+    ast, diagnostics = engine.parse(
+        "onset result: earliest time when infection ordered by suspected_at, end_at\n"
+        "report result"
+    )
+    assert diagnostics == []
+    program, diagnostics = engine.check(ast, SCHEMA)
+    assert diagnostics == []
+    stay = engine.Stay("p", "s", {}, candidates=(
+        _candidate(ANCHOR + HOUR, ANCHOR),
+        _candidate(ANCHOR, ANCHOR + HOUR),
+    ))
+    result, = engine.evaluate(program, [stay])
+    assert result.reports == {"result": ANCHOR}

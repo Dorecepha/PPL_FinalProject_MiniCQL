@@ -51,6 +51,13 @@ unknown component scores. The second uses explicit zero defaults.
 reference choices, and the [DuckDB snapshot check](../evidence/differential/README.md#sofa-snapshot-comparison)
 checks component scores on synthetic inputs.
 
+The [rolling SOFA rule](core/sofa_rolling_mimic.cql) computes six rolling
+component maxima on supplied, consecutive hourly labels. The
+[reference-style Sepsis-3 rule](core/sepsis3_mimic.cql) records its baseline
+assumption and selects an ordered onset from supplied infection episodes and
+ICU SOFA labels. See the
+[synthetic rolling and onset comparison](../evidence/differential/README.md#rolling-sofa-and-sepsis-3-onset).
+
 **Septic shock is out of scope.** Its definition requires "adequate fluid resuscitation"
 (Singer 2016 Box 3, p. 805), which no structured field records, so no rule could state it
 honestly. Recorded here and in `coverage.md` §3 so the exclusion is cited rather than

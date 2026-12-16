@@ -69,5 +69,25 @@ each component and both MiniCQL snapshot totals.
 
 The inputs cover each band boundary, missing values, paired respiratory
 and renal alternatives, and combined snapshots. This check exercises the
-component projection only. The 24-hour rolling maxima and Sepsis-3 row
-and onset comparison require separate checks.
+component projection. The rolling and onset comparison below uses separate
+hourly fixtures.
+
+## Rolling SOFA and Sepsis-3 onset
+
+Run `python -m evidence.differential.check_sepsis3_synthetic` after generating
+the ANTLR parser. It executes the pinned rolling SOFA calculation and
+Sepsis-3 query in DuckDB on deterministic hourly inputs with supplied
+infection episodes.
+
+```text
+357 rolling SOFA rows matched all six component maxima and the total.
+7 synthetic stays matched Sepsis-3 row presence and onset (4 rows).
+```
+
+The cases cover prior-hour contributions, separate component peaks,
+window boundaries, and absent reference rows. MiniCQL retains one result
+per supplied stay. The comparison projects rows with known onset. Real
+MIMIC-IV Sepsis-3 P7 evidence still needs the hourly measurement mapping
+and infection pairing for the demo cohort.
+[Pinned SOFA SQL](https://github.com/MIT-LCP/mimic-code/blob/e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2/mimic-iv/concepts/score/sofa.sql) ·
+[Pinned Sepsis-3 SQL](https://github.com/MIT-LCP/mimic-code/blob/e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2/mimic-iv/concepts/sepsis/sepsis3.sql)

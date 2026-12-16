@@ -15,6 +15,8 @@ keys after known keys. An optional `at TIME within WINDOW` clause restricts
 candidates using the same interval semantics as scalar aggregates.
 `return TIME` can select a different reported timestamp when it is the
 final ordering key.
+The lexer reserves the statement keywords `assume`, `onset`, `earliest`,
+`time`, `when`, `ordered`, `by`, and `return`.
 
 The caller supplies the ICU hour labels, paired suspected-infection status,
 and exact suspicion, antibiotic, and culture timestamps. The rule requires
@@ -23,6 +25,11 @@ the declared baseline, with an endpoint from 48 hours before through
 24 hours after suspicion. It orders by suspicion, antibiotic, culture, and
 the SOFA hour end and reports the hour end. A candidate with unknown
 suspicion time, missing eligibility, or an unknown predicate cannot qualify.
+
+The caller also supplies the first ICU hour eligible to be reported. Earlier
+hours can contribute to rolling SOFA. The per-stay evaluator reports an
+unknown onset when no candidate qualifies. A reference projection emits a
+row for each known onset.
 
 ## Why
 

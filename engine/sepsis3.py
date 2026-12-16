@@ -7,9 +7,9 @@ from functools import cache
 from pathlib import Path
 from typing import cast
 
-from engine import Input, Stay, check, evaluate, parse
+from engine import Candidate, Input, Stay, StayResult, check, evaluate, parse
 from engine.checker import CheckedProgram
-from engine.logic import Number
+from engine.logic import Number, Truth
 from engine.windows import _comparison_time
 
 
@@ -33,6 +33,14 @@ class SofaScore:
     end: datetime
     components: Mapping[str, Number]
     total: Number
+
+
+@dataclass(frozen=True, slots=True)
+class InfectionEpisode:
+    suspected: Truth
+    suspicion_time: datetime | None
+    antibiotic_time: datetime | None
+    culture_time: datetime | None
 
 
 @cache
@@ -78,3 +86,31 @@ def score_sofa_hours(patient: str, stay: str, hours: Iterable[SofaHour]) -> list
                   cast(Number, result.reports["sofa_24h"]))
         for hour, result in zip(ordered, results, strict=True)
     ]
+
+
+def evaluate_sepsis3(
+    patient: str, stay: str, hours: Iterable[SofaHour], suspicions: Iterable[InfectionEpisode],
+    *, first_icu_hour: datetime,
+) -> StayResult:
+    """Evaluate reference-style onset for one stay given paired infection episodes."""
+    program = _load_rule("sepsis3_mimic.cql", (
+        ("suspected_infection", Input("bool")), ("sofa_24h", Input("num")),
+        ("suspicion_time", Input("time")), ("antibiotic_time", Input("time")),
+        ("culture_time", Input("time")), ("sofa_time", Input("time")),
+    ))
+    first = _comparison_time(first_icu_hour)
+    eligible_hours = [
+        score for score in score_sofa_hours(patient, stay, hours)
+        if _comparison_time(score.end) >= first
+    ]
+    candidates = tuple(
+        Candidate(
+            {"suspected_infection": episode.suspected, "sofa_24h": score.total},
+            {"suspicion_time": episode.suspicion_time, "antibiotic_time": episode.antibiotic_time,
+             "culture_time": episode.culture_time, "sofa_time": score.end},
+        )
+        for episode in suspicions
+        for score in eligible_hours
+    )
+    result, = evaluate(program, [Stay(patient, stay, {}, candidates=candidates)], "mimic")
+    return result
