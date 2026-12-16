@@ -20,8 +20,9 @@ python -m evidence.differential.check_sirs_demo --download --reference-csv data/
 The command caches `icustays`, `chartevents`, and `labevents` from the public
 [MIMIC-IV demo 2.2](https://physionet.org/content/mimic-iv-demo/2.2/) and checks
 each download against the release SHA-256 manifest. It downloads the pinned
-MIMIC-code DuckDB scripts for the SIRS dependency chain. With the cache
-present, omit `--download` to rerun offline.
+MIMIC-code DuckDB scripts for the SIRS dependency chain. Online and offline
+comparisons verify the CSV and SQL digests before reporting results. With
+the cache present, omit `--download` to rerun offline.
 
 Both implementations consume normalized measurements from the pinned
 measurement concepts. MiniCQL receives timed vitals by ICU stay and laboratory

@@ -72,6 +72,17 @@ def test_windowed_aggregate_rejects_a_boolean_measurement():
         engine.evaluate(program, [stay])
 
 
+def test_known_window_bound_overflow_reports_a_range_error():
+    ast, diagnostics = engine.parse("define peak: max hr within [a - 1 hours, a]\nreport peak")
+    assert diagnostics == []
+    program, diagnostics = engine.check(ast, {"hr": engine.Input("series"), "a": engine.Input("time")})
+    assert diagnostics == []
+    stay = engine.Stay("p", "s", {}, anchors={"a": datetime.min},
+                       series={"hr": [(datetime.min, 100)]})
+    with pytest.raises(ValueError, match="supported datetime range"):
+        engine.evaluate(program, [stay])
+
+
 @pytest.mark.parametrize(
     "expression, fragment",
     [

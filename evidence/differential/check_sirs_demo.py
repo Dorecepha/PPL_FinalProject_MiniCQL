@@ -11,6 +11,7 @@ import duckdb
 
 from data.mimic_sirs import (
     MIMIC_CODE_REVISION, build_reference, download_inputs, load_raw_tables, read_sirs_stays,
+    verify_demo_files,
 )
 from engine import Input, StayResult, check, evaluate, parse
 from evidence.differential.check_sirs_synthetic import COMPONENTS, CONTRIBUTIONS, RULE, VARIABLES
@@ -18,8 +19,10 @@ from evidence.differential.check_sirs_synthetic import COMPONENTS, CONTRIBUTIONS
 
 FIELDS = ("sirs", "temp_score", "heart_rate_score", "resp_score", "wbc_score")
 Score = int | None
-ReferenceRow = tuple[str, Score, Score, Score, Score, Score]
+ReferenceRow = tuple[str, int, Score, Score, Score, Score]
 DEFAULT_RULE = RULE.with_name("sirs_windowed.cql")
+EXTREMA = ("TempMin", "TempMax", "HeartMax", "RespMax", "PaCO2Min", "WBCMin", "WBCMax", "BandsMax")
+PARTIAL_INPUTS = {"FastBreath": ("RespMax", "PaCO2Min"), "BadWBC": ("WBCMin", "BandsMax")}
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +32,7 @@ class Comparison:
     extra_stays: tuple[str, ...]
     mismatched_stays: int
     field_mismatches: dict[str, int]
+    flag_mismatches: int
 
     @property
     def matches(self) -> bool:
@@ -51,11 +55,18 @@ def classify_default(
     for default, mimic in zip(defaults, mimics, strict=True):
         if default.stay != mimic.stay:
             raise ValueError("default and mimic stay orders differ")
+        if any(default.sub_rules.get(name) != mimic.sub_rules.get(name) for name in EXTREMA):
+            different_stays += 1
+            unexplained_stays += 1
+            continue
         default_flag, mimic_flag = default.reports["SIRS"], mimic.reports["SIRS"]
         differs = default_flag != mimic_flag
         unexplained = False
         if differs:
-            if default_flag is None and mimic_flag is False:
+            votes = tuple(default.sub_rules[name] for name in COMPONENTS)
+            known_true = votes.count(True)
+            possible_true = known_true + votes.count(None)
+            if default_flag is None and mimic_flag is False and known_true < 2 <= possible_true:
                 unknown_flags += 1
             else:
                 unexplained = True
@@ -64,7 +75,10 @@ def classify_default(
             if default_value == mimic_value:
                 continue
             differs = True
-            if name in ("FastBreath", "BadWBC") and default_value is None and mimic_value is False:
+            observed = sum(
+                default.sub_rules.get(item) is not None for item in PARTIAL_INPUTS.get(name, ())
+            )
+            if observed == 1 and default_value is None and mimic_value is False:
                 partial_components += 1
             else:
                 unexplained = True
@@ -81,24 +95,30 @@ def compare_sirs(results: Iterable[StayResult], reference: Iterable[ReferenceRow
         expected[stay] = tuple(scores)
 
     actual = {}
+    flags = {}
     for result in results:
         if result.stay in actual:
             raise ValueError(f"duplicate evaluated stay {result.stay!r}")
         total = sum(result.sub_rules[name] for name in CONTRIBUTIONS)
         components = tuple(result.reports[name] for name in COMPONENTS)
         actual[result.stay] = (total, *components)
+        flags[result.stay] = result.reports["SIRS"]
 
     shared = expected.keys() & actual.keys()
     field_mismatches = dict.fromkeys(FIELDS, 0)
     mismatched_stays = 0
+    flag_mismatches = 0
     for stay in shared:
-        mismatched_stays += expected[stay] != actual[stay]
+        flag_differs = flags[stay] is not (expected[stay][0] >= 2)
+        flag_mismatches += flag_differs
+        mismatched_stays += expected[stay] != actual[stay] or flag_differs
         for field, reference_score, engine_score in zip(FIELDS, expected[stay], actual[stay], strict=True):
             field_mismatches[field] += reference_score != engine_score
 
     return Comparison(
         len(shared), tuple(sorted(expected.keys() - actual.keys())),
         tuple(sorted(actual.keys() - expected.keys())), mismatched_stays, field_mismatches,
+        flag_mismatches,
     )
 
 
@@ -133,6 +153,7 @@ def main() -> int:
     args = command.parse_args()
     if args.download:
         download_inputs(args.demo_root, args.concept_root)
+    verify_demo_files(args.demo_root)
 
     program = _load_rule(RULE)
     default_program = _load_rule(DEFAULT_RULE)
@@ -159,6 +180,7 @@ def main() -> int:
         "extra_stays": len(report.extra_stays),
         "mismatched_stays": report.mismatched_stays,
         "field_mismatches": report.field_mismatches,
+        "flag_mismatches": report.flag_mismatches,
         "default_differences": asdict(default_report),
     }, indent=2))
     return 0 if report.matches and default_report.unexplained_stays == 0 else 1

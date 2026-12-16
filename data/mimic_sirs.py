@@ -27,19 +27,20 @@ DEMO_FILES = {
     "hosp/labevents.csv.gz": "d51a4cf1ea63245abe7d544b0d50a928e9ee2ec5eb9a5ce85500aed0bd6c6dfc",
 }
 
-CONCEPT_FILES = (
-    "measurement/vitalsign.sql",
-    "measurement/bg.sql",
-    "measurement/complete_blood_count.sql",
-    "measurement/blood_differential.sql",
-    "measurement/chemistry.sql",
-    "measurement/coagulation.sql",
-    "measurement/enzyme.sql",
-    "firstday/first_day_vitalsign.sql",
-    "firstday/first_day_bg_art.sql",
-    "firstday/first_day_lab.sql",
-    "score/sirs.sql",
-)
+# Hash the raw DuckDB concept files at MIMIC_CODE_REVISION in dependency order.
+CONCEPT_FILES = {
+    "measurement/vitalsign.sql": "0d28672f3a1081cd81a5e7f1a7d0413fc8e4ecc8cac9146e93222789ef0d8900",
+    "measurement/bg.sql": "4b577c08f5c7d72d45da08a5ef16c7aa07fba4b13af5af14e665be6ae2511f52",
+    "measurement/complete_blood_count.sql": "d5de5c0f8df5d58a726526811240bb13bf775f1319acf1da24df14368995001a",
+    "measurement/blood_differential.sql": "8ba701be5d2d751e8b911c11542a3042622eeeb94ad42d9dbb9c1b93c6789f2a",
+    "measurement/chemistry.sql": "b3702e5b85ec1116e0013e0ba646291ae7d9e5a95e94125ef407c80895d0a513",
+    "measurement/coagulation.sql": "cfba9feeb2619e17dd73ddba46d584b34ed27ef6948e77be17ec11311dd57ee7",
+    "measurement/enzyme.sql": "19372275662b2330963902cc19dd96b295d61d4db7145de52f7ee36ac9fdd927",
+    "firstday/first_day_vitalsign.sql": "432b55a76286843cdcccc50efbf18e6af2f40bdc8ea49f293ec36f0f4b18f46e",
+    "firstday/first_day_bg_art.sql": "f02c45c374a47a5517e53b9ad6f934f74de6ac1fe30769f4d7a565258265027f",
+    "firstday/first_day_lab.sql": "1166d567e3773389136bf95bb2951a6cdce8a65f69adc7260ae2b2d9098561d0",
+    "score/sirs.sql": "56254d4b480b4209b4caa60c1b5d174e081406ddbd2fc389a34ace694245632b",
+}
 
 _RAW_TABLES = (
     ("mimiciv_icu.icustays", "icu/icustays.csv.gz",
@@ -53,15 +54,18 @@ _RAW_TABLES = (
 )
 
 
-def _fetch_file(url: str, destination: Path, digest: str | None = None) -> None:
+def _check_digest(contents: bytes, path: Path, digest: str) -> None:
+    if sha256(contents).hexdigest() != digest:
+        raise ValueError(f"checksum mismatch for {path}")
+
+
+def _fetch_file(url: str, destination: Path, digest: str) -> None:
     if destination.is_file():
-        if digest and sha256(destination.read_bytes()).hexdigest() != digest:
-            raise ValueError(f"checksum mismatch for existing file {destination}")
+        _check_digest(destination.read_bytes(), destination, digest)
         return
     with urlopen(url, timeout=60) as response:
         contents = response.read()
-    if digest and sha256(contents).hexdigest() != digest:
-        raise ValueError(f"checksum mismatch for {url}")
+    _check_digest(contents, destination, digest)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=destination.parent, delete=False) as temporary:
         temp_path = Path(temporary.name)
@@ -81,8 +85,15 @@ def download_inputs(demo_root: Path, concept_root: Path) -> None:
     """Cache the three public CSVs and their pinned reference SQL."""
     for relative, digest in DEMO_FILES.items():
         _fetch_file(DEMO_URL + relative, demo_root / relative, digest)
-    for relative in CONCEPT_FILES:
-        _fetch_file(CONCEPT_URL + relative, concept_root / relative)
+    for relative, digest in CONCEPT_FILES.items():
+        _fetch_file(CONCEPT_URL + relative, concept_root / relative, digest)
+
+
+def verify_demo_files(demo_root: Path) -> None:
+    """Verify the exact demo release before reporting certified evidence."""
+    for relative, digest in DEMO_FILES.items():
+        path = demo_root / relative
+        _check_digest(path.read_bytes(), path, digest)
 
 
 def load_raw_tables(conn: DuckDBPyConnection, demo_root: Path) -> None:
@@ -109,7 +120,12 @@ def load_raw_tables(conn: DuckDBPyConnection, demo_root: Path) -> None:
 
 def build_reference(conn: DuckDBPyConnection, concept_root: Path) -> None:
     """Run the upstream DuckDB concept files in dependency order."""
-    queries = [(concept_root / relative).read_text(encoding="utf-8") for relative in CONCEPT_FILES]
+    queries = []
+    for relative, digest in CONCEPT_FILES.items():
+        path = concept_root / relative
+        contents = path.read_bytes()
+        _check_digest(contents, path, digest)
+        queries.append(contents.decode("utf-8"))
     conn.execute("begin transaction")
     try:
         conn.execute("create schema if not exists mimiciv_derived")
