@@ -66,7 +66,7 @@ def test_default_classification_requires_exactly_one_observed_component_input(re
     })
     mimic = StayResult("p", "a", {
         "SIRS": False, "Fever": False, "FastHeart": False, "FastBreath": False, "BadWBC": False,
-    }, {})
+    }, {"RespMax": resp, "PaCO2Min": paco2})
     report = classify_default([default], [mimic])
     assert report.hc2_partial_components == 0
     assert report.unexplained_stays == 1
