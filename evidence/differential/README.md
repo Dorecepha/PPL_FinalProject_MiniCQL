@@ -40,6 +40,7 @@ instructions](../../data/README.md#sirs-demo-slice).
 | Heart rate component mismatches | 0 |
 | Respiratory component mismatches | 0 |
 | White blood cell component mismatches | 0 |
+| Screening flag mismatches against a reference total of at least 2 | 0 |
 
 Source revision `e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2`. The command can
 write the complete per-stay reference in the ignored local data directory.
@@ -52,4 +53,5 @@ With the same windows and inputs, default mode differs on 51 stays. Eleven
 screening flags remain unknown under HC-1, and 56 partially observed
 respiratory or white blood cell components remain unknown under HC-2.
 Component counts can overlap within a stay. There were zero unexplained
-stays.
+stays. The classifier first checks that both rules produced identical
+extrema and then applies the missing-vote and partial-input conditions.

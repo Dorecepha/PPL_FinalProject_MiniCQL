@@ -61,8 +61,10 @@ def _resolve_bound(bound: TimeBound, stay: Stay) -> datetime | None:
         if time.utcoffset() is not None:
             time = time.astimezone(timezone.utc)
         return time + timedelta(hours=int(bound.offset.value))
-    except OverflowError:
-        return None
+    except OverflowError as error:
+        raise ValueError(
+            f"window bound for {bound.anchor.text!r} exceeds supported datetime range"
+        ) from error
 
 
 def _score(expr: BandScore, value: Number) -> Number:

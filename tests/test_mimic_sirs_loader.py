@@ -5,7 +5,7 @@ from gzip import open as gzip_open
 import duckdb
 import pytest
 
-from data.mimic_sirs import load_raw_tables, read_sirs_stays
+from data.mimic_sirs import build_reference, load_raw_tables, read_sirs_stays, verify_demo_files
 
 
 @pytest.fixture
@@ -80,3 +80,23 @@ def test_read_sirs_stays_keeps_stay_vitals_and_subject_labs_separate(connection)
     assert second.series == {name: first.series[name] for name in ("paco2", "wbc", "bands")}
     assert empty.series == {}
     assert second.anchors == {"icu_admission": datetime(2150, 1, 2)}
+
+
+def test_build_reference_checks_cached_sql_before_executing(connection, tmp_path):
+    source = tmp_path / "measurement" / "vitalsign.sql"
+    source.parent.mkdir()
+    source.write_text("create table modified_sql (id int);", encoding="utf-8")
+    with pytest.raises(ValueError, match="checksum mismatch.*vitalsign.sql"):
+        build_reference(connection, tmp_path)
+    assert connection.execute(
+        "select count(*) from information_schema.tables where table_name = 'modified_sql'"
+    ).fetchone() == (0,)
+
+
+def test_offline_demo_verification_rejects_a_reduced_stay_roster(tmp_path):
+    source = tmp_path / "icu" / "icustays.csv.gz"
+    source.parent.mkdir()
+    with gzip_open(source, "wt", encoding="utf-8") as handle:
+        handle.write("subject_id,hadm_id,stay_id,intime\n1,10,20,2150-01-01 00:00:00\n")
+    with pytest.raises(ValueError, match="checksum mismatch.*icustays.csv.gz"):
+        verify_demo_files(tmp_path)
