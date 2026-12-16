@@ -18,3 +18,37 @@ Each observed variable has one timestamp at admission. The real-data P7
 check still requires the MIMIC-IV demo loader, source mappings, and reference
 export. The window boundary tests live in
 [test_windowed_pipeline.py](../../tests/test_windowed_pipeline.py).
+
+## MIMIC-IV demo comparison
+
+The [demo runner](check_sirs_demo.py) compares the engine with the pinned
+DuckDB reference by ICU stay. It checks the distinction between zero and
+SQL NULL. The two implementations share the upstream measurement
+normalization. They independently select the windows, aggregate the input
+series, and calculate the scores. See the [download and run
+instructions](../../data/README.md#sirs-demo-slice).
+
+### MIMIC-IV Demo 2.2 result
+
+| Check | Result |
+| --- | ---: |
+| Reference stays | 140 |
+| Evaluated and compared stays | 140 |
+| Missing or extra stays | 0 |
+| Stays with any difference in mimic mode | 0 |
+| Total score mismatches | 0 |
+| Temperature component mismatches | 0 |
+| Heart rate component mismatches | 0 |
+| Respiratory component mismatches | 0 |
+| White blood cell component mismatches | 0 |
+
+Source revision `e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2`. The command can
+write the complete per-stay reference in the ignored local data directory.
+[MIMIC-IV Demo 2.2](https://physionet.org/content/mimic-iv-demo/2.2/) ·
+[Pinned DuckDB SIRS query](https://github.com/MIT-LCP/mimic-code/blob/e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2/mimic-iv/concepts_duckdb/score/sirs.sql)
+
+With the same windows and inputs, default mode differs on 51 stays. Eleven
+screening flags remain unknown under HC-1, and 56 partially observed
+respiratory or white blood cell components remain unknown under HC-2.
+Component counts can overlap within a stay. There were zero unexplained
+stays.
