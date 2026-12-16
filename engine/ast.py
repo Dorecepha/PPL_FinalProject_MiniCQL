@@ -53,7 +53,24 @@ class MissingTest:
     location: Location
 
 
-Expr: TypeAlias = Name | NumberLiteral | Binary | Negation | Threshold | MissingTest
+@dataclass(frozen=True, slots=True)
+class TimeBound:
+    anchor: Name
+    offset: NumberLiteral
+
+
+@dataclass(frozen=True, slots=True)
+class Aggregate:
+    operator: str
+    series: Name
+    start: TimeBound
+    end: TimeBound
+    include_start: bool
+    include_end: bool
+    location: Location
+
+
+Expr: TypeAlias = Name | NumberLiteral | Binary | Negation | Threshold | MissingTest | Aggregate
 
 
 @dataclass(frozen=True, slots=True)

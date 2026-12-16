@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 from antlr4 import ParseTreeVisitor
 
 from engine.ast import (
-    Binary, Definition, Location, MissingTest, Name, Negation, NumberLiteral, Program,
-    Threshold,
+    Aggregate, Binary, Definition, Location, MissingTest, Name, Negation, NumberLiteral,
+    Program, Threshold, TimeBound,
 )
 
 if TYPE_CHECKING:
@@ -75,6 +75,8 @@ class _AstBuilder(ParseTreeVisitor):
         )
 
     def visitOperand(self, ctx):
+        if ctx.aggregate() is not None:
+            return self.visit(ctx.aggregate())
         return _number(ctx.NUM()) if ctx.NUM() is not None else _name(ctx.ID())
 
     def visitMissingTest(self, ctx):
@@ -85,6 +87,23 @@ class _AstBuilder(ParseTreeVisitor):
             _number(ctx.NUM()), tuple(self.visit(expr) for expr in ctx.expr()),
             _location(ctx.AT().symbol),
         )
+
+    def visitAggregate(self, ctx):
+        window = ctx.window()
+        return Aggregate(
+            ctx.start.text, _name(ctx.ID()), self.visit(window.timeBound(0)),
+            self.visit(window.timeBound(1)), window.LBRACKET() is not None,
+            window.RBRACKET() is not None, _location(ctx.start),
+        )
+
+    def visitTimeBound(self, ctx):
+        anchor = _name(ctx.ID())
+        if ctx.NUM() is None:
+            return TimeBound(anchor, NumberLiteral(Decimal(0), anchor.location))
+        offset = _number(ctx.NUM())
+        if ctx.MINUS() is not None:
+            offset = NumberLiteral(offset.value.copy_negate(), offset.location)
+        return TimeBound(anchor, offset)
 
 
 def parse(text: str) -> tuple[Program | None, list[ParseError]]:

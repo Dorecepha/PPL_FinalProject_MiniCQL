@@ -22,6 +22,11 @@ per-stay scalar snapshot. Its [pipeline test](../tests/test_core_pipeline.py)
 includes missing PaCO₂ and separate cases where PaCO₂ or bands supplies the
 second positive component.
 
+The [windowed SIRS rule](core/sirs_windowed.cql) applies the reference's
+closed admission-relative window and per-variable extrema. It uses Kleene
+missingness. The reference's score defaults and dataset mappings are still
+needed for the P7 comparison.
+
 qSOFA appears **twice**, as `qsofa_consensus` (GCS < 15) and `qsofa_seymour` (GCS ≤ 13),
 because the two primary sources disagree and neither is "the" qSOFA — see
 `decisions/0006-two-qsofa-mentation-rules.md`.

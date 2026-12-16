@@ -16,6 +16,10 @@ LEAST   : 'least' ;
 OF      : 'of' ;
 IS      : 'is' ;
 MISSING : 'missing' ;
+MIN     : 'min' ;
+MAX     : 'max' ;
+WITHIN  : 'within' ;
+HOURS   : 'hours' ;
 
 GE      : '>=' ;
 LE      : '<=' ;
@@ -28,6 +32,10 @@ COLON   : ':' ;
 COMMA   : ',' ;
 LPAREN  : '(' ;
 RPAREN  : ')' ;
+LBRACKET : '[' ;
+RBRACKET : ']' ;
+PLUS     : '+' ;
+MINUS    : '-' ;
 
 NUM     : [0-9]+ ('.' [0-9]+)? ;
 ID      : [a-zA-Z] [a-zA-Z0-9_]* ;
