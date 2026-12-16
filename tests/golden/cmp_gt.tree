@@ -1,0 +1,1 @@
+(program (statement (define define X : (expr (andExpr (notExpr (atom (comparison (operand hr) (relop >) (operand 90)))))))) <EOF>)
