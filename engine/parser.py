@@ -1,0 +1,97 @@
+"""Convert an error-free ANTLR parse tree into the MiniCQL AST."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import TYPE_CHECKING
+
+from antlr4 import ParseTreeVisitor
+
+from engine.ast import (
+    Binary, Definition, Location, MissingTest, Name, Negation, NumberLiteral, Program,
+    Threshold,
+)
+
+if TYPE_CHECKING:
+    from engine.errors import ParseError
+
+
+def _location(token) -> Location:
+    return Location(token.line, token.column)
+
+
+def _name(node) -> Name:
+    return Name(node.getText(), _location(node.symbol))
+
+
+def _number(node) -> NumberLiteral:
+    return NumberLiteral(Decimal(node.getText()), _location(node.symbol))
+
+
+class _AstBuilder(ParseTreeVisitor):
+    def visitProgram(self, ctx):
+        definitions = []
+        reports = []
+        for statement in ctx.statement():
+            if statement.define() is not None:
+                definitions.append(self.visit(statement.define()))
+            else:
+                reports.extend(_name(node) for node in statement.report().ID())
+        return Program(tuple(definitions), tuple(reports))
+
+    def visitDefine(self, ctx):
+        return Definition(_name(ctx.ID()), self.visit(ctx.expr()))
+
+    def visitExpr(self, ctx):
+        right = self.visit(ctx.andExpr())
+        if ctx.OR() is None:
+            return right
+        return Binary("or", self.visit(ctx.expr()), right, _location(ctx.OR().symbol))
+
+    def visitAndExpr(self, ctx):
+        right = self.visit(ctx.notExpr())
+        if ctx.AND() is None:
+            return right
+        return Binary("and", self.visit(ctx.andExpr()), right, _location(ctx.AND().symbol))
+
+    def visitNotExpr(self, ctx):
+        if ctx.NOT() is None:
+            return self.visit(ctx.atom())
+        return Negation(self.visit(ctx.notExpr()), _location(ctx.NOT().symbol))
+
+    def visitAtom(self, ctx):
+        if ctx.ID() is not None:
+            return _name(ctx.ID())
+        for child in ctx.getChildren():
+            if hasattr(child, "getRuleIndex"):
+                return self.visit(child)
+        raise ValueError("unexpected atom in an error-free parse tree")
+
+    def visitComparison(self, ctx):
+        op = ctx.relop()
+        return Binary(
+            op.getText(), self.visit(ctx.operand(0)), self.visit(ctx.operand(1)),
+            _location(op.start),
+        )
+
+    def visitOperand(self, ctx):
+        return _number(ctx.NUM()) if ctx.NUM() is not None else _name(ctx.ID())
+
+    def visitMissingTest(self, ctx):
+        return MissingTest(_name(ctx.ID()), ctx.NOT() is not None, _location(ctx.IS().symbol))
+
+    def visitAtLeast(self, ctx):
+        return Threshold(
+            _number(ctx.NUM()), tuple(self.visit(expr) for expr in ctx.expr()),
+            _location(ctx.AT().symbol),
+        )
+
+
+def parse(text: str) -> tuple[Program | None, list[ParseError]]:
+    """Return a core AST, or lexical and syntax diagnostics."""
+    from engine.errors import parse_text
+
+    tree, diagnostics = parse_text(text)
+    if diagnostics:
+        return None, diagnostics
+    return _AstBuilder().visit(tree), []

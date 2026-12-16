@@ -1,0 +1,141 @@
+"""Resolve definitions and check types for the scalar MiniCQL core."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Literal
+
+from engine.ast import Binary, Definition, Expr, Location, MissingTest, Name, Negation
+from engine.ast import NumberLiteral, Program, Threshold
+
+
+@dataclass(frozen=True, slots=True)
+class Input:
+    kind: Literal["bool", "num"]
+    unit: str | None = None
+
+    def __post_init__(self):
+        if self.kind not in ("bool", "num") or (self.kind == "bool" and self.unit is not None):
+            raise ValueError("input requires a bool or num type, with units allowed on num")
+
+
+@dataclass(frozen=True, slots=True)
+class Diagnostic:
+    line: int
+    column: int
+    message: str
+    severity: Literal["error", "warning"]
+    phase: Literal["semantic"] = "semantic"
+
+
+@dataclass(frozen=True, slots=True)
+class CheckedProgram:
+    inputs: tuple[tuple[str, Input], ...]
+    definitions: tuple[Definition, ...]
+    reports: tuple[Name, ...]
+
+
+_BOOL = Input("bool")
+_NUM = Input("num")
+
+
+class _Checker:
+    def __init__(self, schema: Mapping[str, Input]):
+        self.schema = schema
+        self.definitions: dict[str, Definition] = {}
+        self.types: dict[str, Input | None] = {}
+        self.visiting: set[str] = set()
+        self.ordered: list[Definition] = []
+        self.diagnostics: list[Diagnostic] = []
+
+    def error(self, location: Location, message: str) -> None:
+        self.diagnostics.append(Diagnostic(location.line, location.column, message, "error"))
+
+    def resolve(self, name: Name) -> Input | None:
+        if name.text in self.schema:
+            return self.schema[name.text]
+        if name.text in self.types:
+            return self.types[name.text]
+        if name.text in self.visiting:
+            self.error(name.location, f"definition cycle through {name.text!r}")
+            return None
+        if name.text not in self.definitions:
+            self.error(name.location, f"undefined name {name.text!r}")
+            return None
+
+        definition = self.definitions[name.text]
+        self.visiting.add(name.text)
+        result = self.infer(definition.expression)
+        self.visiting.remove(name.text)
+        self.types[name.text] = result
+        self.ordered.append(definition)
+        return result
+
+    def require_boolean(self, expr: Expr) -> None:
+        actual = self.infer(expr)
+        if actual is not None and actual.kind != "bool":
+            self.error(expr.location, "expected a Boolean expression")
+
+    def infer(self, expr: Expr) -> Input | None:
+        match expr:
+            case Name():
+                return self.resolve(expr)
+            case NumberLiteral():
+                return _NUM
+            case Negation():
+                self.require_boolean(expr.operand)
+            case MissingTest():
+                self.resolve(expr.operand)
+                self.diagnostics.append(Diagnostic(
+                    expr.location.line, expr.location.column,
+                    "missingness tests can change known results as data is filled in",
+                    "warning",
+                ))
+            case Threshold():
+                count = expr.count.value
+                if count != count.to_integral_value():
+                    self.error(expr.count.location, "threshold count must be an integer")
+                elif not 0 <= count <= len(expr.operands):
+                    self.error(expr.count.location, "threshold count must be between 0 and list length")
+                for operand in expr.operands:
+                    self.require_boolean(operand)
+            case Binary(operator="and" | "or"):
+                self.require_boolean(expr.left)
+                self.require_boolean(expr.right)
+            case Binary():
+                self.check_comparison(expr)
+        return _BOOL
+
+    def check_comparison(self, expr: Binary) -> None:
+        left = self.infer(expr.left)
+        right = self.infer(expr.right)
+        for operand, actual in ((expr.left, left), (expr.right, right)):
+            if actual is not None and actual.kind != "num":
+                self.error(operand.location, "comparison requires numeric operands")
+        if left and right and left.unit and right.unit and left.unit != right.unit:
+            self.error(expr.location, "comparison requires compatible units")
+
+
+def check(
+    ast: Program, schema: Mapping[str, Input]
+) -> tuple[CheckedProgram | None, list[Diagnostic]]:
+    """Check a parsed program and return any errors or warnings."""
+    checker = _Checker(schema)
+    for definition in ast.definitions:
+        name = definition.name
+        if name.text in schema or name.text in checker.definitions:
+            checker.error(name.location, f"duplicate name {name.text!r}")
+        else:
+            checker.definitions[name.text] = definition
+
+    for definition in checker.definitions.values():
+        checker.resolve(definition.name)
+    for name in ast.reports:
+        if name.text not in checker.definitions:
+            checker.error(name.location, f"report requires a definition named {name.text!r}")
+
+    if any(item.severity == "error" for item in checker.diagnostics):
+        return None, checker.diagnostics
+    return (
+        CheckedProgram(tuple(schema.items()), tuple(checker.ordered), ast.reports),
+        checker.diagnostics,
+    )
