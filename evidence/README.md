@@ -18,6 +18,9 @@ corrections, source anchors, and the remaining P10 questions.
 
 ## P7 scope: the exact-match claim covers SIRS only
 
+The [synthetic SIRS differential](differential/README.md) exercises the
+pinned score query on generated inputs. The real-data scope is below.
+
 See `decisions/0010-p7-exact-match-covers-sirs-only.md`. Stated here so the limitation sits
 beside the results rather than in the decision log alone.
 

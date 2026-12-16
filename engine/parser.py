@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 from antlr4 import ParseTreeVisitor
 
 from engine.ast import (
-    Aggregate, Binary, Definition, Location, MissingTest, Name, Negation, NumberLiteral,
-    Program, Threshold, TimeBound,
+    Aggregate, Binary, BooleanLiteral, Default, Definition, Location, MissingTest, Name,
+    Negation, NumberLiteral, Program, Threshold, TimeBound,
 )
 
 if TYPE_CHECKING:
@@ -43,10 +43,14 @@ class _AstBuilder(ParseTreeVisitor):
         return Definition(_name(ctx.ID()), self.visit(ctx.expr()))
 
     def visitExpr(self, ctx):
+        if ctx.DEFAULT() is not None:
+            return Default(
+                self.visit(ctx.expr(0)), self.visit(ctx.expr(1)), _location(ctx.DEFAULT().symbol),
+            )
         right = self.visit(ctx.andExpr())
         if ctx.OR() is None:
             return right
-        return Binary("or", self.visit(ctx.expr()), right, _location(ctx.OR().symbol))
+        return Binary("or", self.visit(ctx.expr(0)), right, _location(ctx.OR().symbol))
 
     def visitAndExpr(self, ctx):
         right = self.visit(ctx.notExpr())
@@ -62,6 +66,10 @@ class _AstBuilder(ParseTreeVisitor):
     def visitAtom(self, ctx):
         if ctx.ID() is not None:
             return _name(ctx.ID())
+        if ctx.NUM() is not None:
+            return _number(ctx.NUM())
+        if ctx.TRUE() is not None or ctx.FALSE() is not None:
+            return BooleanLiteral(ctx.TRUE() is not None, _location(ctx.start))
         for child in ctx.getChildren():
             if hasattr(child, "getRuleIndex"):
                 return self.visit(child)

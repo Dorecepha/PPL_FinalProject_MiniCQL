@@ -22,10 +22,13 @@ per-stay scalar snapshot. Its [pipeline test](../tests/test_core_pipeline.py)
 includes missing PaCO₂ and separate cases where PaCO₂ or bands supplies the
 second positive component.
 
-The [windowed SIRS rule](core/sirs_windowed.cql) applies the reference's
-closed admission-relative window and per-variable extrema. It uses Kleene
-missingness. The reference's score defaults and dataset mappings are still
-needed for the P7 comparison.
+Both the [windowed SIRS rule](core/sirs_windowed.cql) and the
+[reference variant](core/sirs_mimic.cql) apply the closed admission-relative
+window and per-variable extrema. The first uses Kleene missingness and the
+second declares the reference's component defaults. The
+[synthetic DuckDB comparison](../tests/test_sirs_reference.py) checks the raw
+components and the contributions to the total. The real-data P7 comparison
+requires the demo mappings and pinned reference export.
 
 qSOFA appears **twice**, as `qsofa_consensus` (GCS < 15) and `qsofa_seymour` (GCS ≤ 13),
 because the two primary sources disagree and neither is "the" qSOFA — see

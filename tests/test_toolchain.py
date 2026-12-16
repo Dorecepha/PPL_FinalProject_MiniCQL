@@ -48,7 +48,7 @@ def test_and_binds_tighter_than_or():
     expr = tree.statement(0).define().expr()
     # top node is an OR whose left side is the (a and b) group
     assert expr.OR() is not None
-    assert expr.expr().getText() == "aandb"
+    assert expr.expr(0).getText() == "aandb"
 
 
 def test_chained_comparison_is_a_syntax_error():

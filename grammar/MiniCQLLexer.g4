@@ -20,6 +20,9 @@ MIN     : 'min' ;
 MAX     : 'max' ;
 WITHIN  : 'within' ;
 HOURS   : 'hours' ;
+DEFAULT : 'default' ;
+TRUE    : 'true' ;
+FALSE   : 'false' ;
 
 GE      : '>=' ;
 LE      : '<=' ;

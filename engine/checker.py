@@ -4,7 +4,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
-from engine.ast import Aggregate, Binary, Definition, Expr, Location, MissingTest, Name, Negation
+from engine.ast import Aggregate, Binary, BooleanLiteral, Default, Definition, Expr
+from engine.ast import Location, MissingTest, Name, Negation
 from engine.ast import NumberLiteral, Program, Threshold
 
 
@@ -87,6 +88,10 @@ class _Checker:
                 return actual
             case NumberLiteral():
                 return _NUM
+            case BooleanLiteral():
+                return _BOOL
+            case Default():
+                return self.check_default(expr)
             case Aggregate():
                 return self.check_aggregate(expr)
             case Negation():
@@ -141,6 +146,23 @@ class _Checker:
         if series is not None and series.kind == "series":
             return Input("num", series.unit)
         return None
+
+    def check_default(self, expr: Default) -> Input | None:
+        value = self.infer(expr.value)
+        fallback = self.infer(expr.fallback)
+        if value is None or fallback is None:
+            return None
+        if value.kind != fallback.kind:
+            self.error(expr.location, "default requires operands of the same type")
+            return None
+        if value.unit and fallback.unit and value.unit != fallback.unit:
+            self.error(expr.location, "default requires compatible units")
+            return None
+        self.diagnostics.append(Diagnostic(
+            expr.location.line, expr.location.column,
+            "default can change known results as data is filled in", "warning",
+        ))
+        return Input(value.kind, value.unit or fallback.unit)
 
 
 def check(

@@ -6,7 +6,8 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Literal, cast
 
-from engine.ast import Aggregate, Binary, Expr, MissingTest, Name, Negation, NumberLiteral
+from engine.ast import Aggregate, Binary, BooleanLiteral, Default, Expr, MissingTest, Name
+from engine.ast import Negation, NumberLiteral
 from engine.ast import Threshold, TimeBound
 from engine.checker import CheckedProgram, Input
 from engine.logic import Number, Truth, at_least, compare, logical_and, logical_not, logical_or
@@ -68,8 +69,11 @@ def _evaluate(expr: Expr, values: Mapping[str, Scalar], stay: Stay) -> Scalar:
     match expr:
         case Name():
             return values[expr.text]
-        case NumberLiteral():
+        case NumberLiteral() | BooleanLiteral():
             return expr.value
+        case Default():
+            value = _evaluate(expr.value, values, stay)
+            return _evaluate(expr.fallback, values, stay) if value is None else value
         case Aggregate():
             window = TimeWindow(
                 _resolve_bound(expr.start, stay), _resolve_bound(expr.end, stay),
