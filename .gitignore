@@ -30,3 +30,6 @@ Thumbs.db
 
 # Local Claude Code instructions (each person keeps their own copy)
 CLAUDE.md
+
+# Reference papers: publisher PDFs, keep local only (copyright)
+references/*.pdf

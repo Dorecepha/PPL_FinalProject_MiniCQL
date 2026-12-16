@@ -10,19 +10,43 @@ Needs Python 3.10+ and Java 11+ (`antlr4-tools` offers to install a Java runtime
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+
+source .venv/bin/activate          # Linux, macOS
+source .venv/Scripts/activate      # Windows, Git Bash
+.venv\Scripts\Activate.ps1         # Windows, PowerShell
+
 pip install -r requirements.txt
 ```
+
+**Keep the virtual environment active.** The `antlr4` command comes from `antlr4-tools`,
+which is installed into it; outside the environment the next step fails with
+`antlr4: command not found`.
 
 ## Build and test
 
 ```bash
-scripts/gen_parser.sh            # Windows PowerShell: .\scripts\gen_parser.ps1
+bash scripts/gen_parser.sh         # Windows PowerShell: .\scripts\gen_parser.ps1
 pytest
 ```
 
+The first run downloads `antlr4-4.9.2-complete.jar` (once, cached afterwards), so it needs
+a network connection and Java.
+
 Run `gen_parser` again after every grammar change. The generated parser goes to
 `engine/generated/`, which is not committed; CI regenerates it.
+
+Generate the parser before running the full suite. Until then, pytest runs the
+scalar checks and reports skips for the lexer and parser suites. Keep
+`antlr4` on `PATH` during pytest so the ambiguity test can generate its fixture.
+
+### If something fails
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `antlr4: command not found` | The virtual environment is not active. Activate it (above) |
+| `Permission denied` on `scripts/gen_parser.sh` | Run it as `bash scripts/gen_parser.sh` |
+| Tests report missing generated lexer or parser files | Run the parser generation command above |
+| ANTLR complains about a serialized ATN version | A different ANTLR version was used. Tool and runtime must both be 4.9.2 — see `decisions/0002-antlr-4.9.2.md`, and never pass another `-v` |
 
 ## Layout
 
