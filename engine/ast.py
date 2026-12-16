@@ -26,6 +26,12 @@ class NumberLiteral:
 
 
 @dataclass(frozen=True, slots=True)
+class BooleanLiteral:
+    value: bool
+    location: Location
+
+
+@dataclass(frozen=True, slots=True)
 class Binary:
     operator: str
     left: Expr
@@ -36,6 +42,13 @@ class Binary:
 @dataclass(frozen=True, slots=True)
 class Negation:
     operand: Expr
+    location: Location
+
+
+@dataclass(frozen=True, slots=True)
+class Default:
+    value: Expr
+    fallback: Expr
     location: Location
 
 
@@ -53,7 +66,27 @@ class MissingTest:
     location: Location
 
 
-Expr: TypeAlias = Name | NumberLiteral | Binary | Negation | Threshold | MissingTest
+@dataclass(frozen=True, slots=True)
+class TimeBound:
+    anchor: Name
+    offset: NumberLiteral
+
+
+@dataclass(frozen=True, slots=True)
+class Aggregate:
+    operator: str
+    series: Name
+    start: TimeBound
+    end: TimeBound
+    include_start: bool
+    include_end: bool
+    location: Location
+
+
+Expr: TypeAlias = (
+    Name | NumberLiteral | BooleanLiteral | Binary | Negation | Default
+    | Threshold | MissingTest | Aggregate
+)
 
 
 @dataclass(frozen=True, slots=True)

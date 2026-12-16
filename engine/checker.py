@@ -1,21 +1,24 @@
-"""Resolve definitions and check types for the scalar MiniCQL core."""
+"""Resolve definitions and check types for Core MiniCQL."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
-from engine.ast import Binary, Definition, Expr, Location, MissingTest, Name, Negation
+from engine.ast import Aggregate, Binary, BooleanLiteral, Default, Definition, Expr
+from engine.ast import Location, MissingTest, Name, Negation
 from engine.ast import NumberLiteral, Program, Threshold
 
 
 @dataclass(frozen=True, slots=True)
 class Input:
-    kind: Literal["bool", "num"]
+    kind: Literal["bool", "num", "series", "time"]
     unit: str | None = None
 
     def __post_init__(self):
-        if self.kind not in ("bool", "num") or (self.kind == "bool" and self.unit is not None):
-            raise ValueError("input requires a bool or num type, with units allowed on num")
+        if self.kind not in ("bool", "num", "series", "time"):
+            raise ValueError("input kind must be bool, num, series, or time")
+        if self.unit is not None and self.kind not in ("num", "series"):
+            raise ValueError("units require a numeric scalar or series")
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,13 +81,23 @@ class _Checker:
     def infer(self, expr: Expr) -> Input | None:
         match expr:
             case Name():
-                return self.resolve(expr)
+                actual = self.resolve(expr)
+                if actual is not None and actual.kind in ("series", "time"):
+                    self.error(expr.location, "expected a scalar value")
+                    return None
+                return actual
             case NumberLiteral():
                 return _NUM
+            case BooleanLiteral():
+                return _BOOL
+            case Default():
+                return self.check_default(expr)
+            case Aggregate():
+                return self.check_aggregate(expr)
             case Negation():
                 self.require_boolean(expr.operand)
             case MissingTest():
-                self.resolve(expr.operand)
+                self.infer(expr.operand)
                 self.diagnostics.append(Diagnostic(
                     expr.location.line, expr.location.column,
                     "missingness tests can change known results as data is filled in",
@@ -113,6 +126,43 @@ class _Checker:
                 self.error(operand.location, "comparison requires numeric operands")
         if left and right and left.unit and right.unit and left.unit != right.unit:
             self.error(expr.location, "comparison requires compatible units")
+
+    def check_aggregate(self, expr: Aggregate) -> Input | None:
+        series = self.resolve(expr.series)
+        if series is not None and series.kind != "series":
+            self.error(expr.series.location, "aggregate requires a numeric series")
+        for bound in (expr.start, expr.end):
+            anchor = self.resolve(bound.anchor)
+            if anchor is not None and anchor.kind != "time":
+                self.error(bound.anchor.location, "window bound requires a timestamp")
+            offset = bound.offset.value
+            if offset != offset.to_integral_value():
+                self.error(bound.offset.location, "window offset must be whole hours")
+        if (
+            expr.start.anchor.text == expr.end.anchor.text
+            and expr.start.offset.value > expr.end.offset.value
+        ):
+            self.error(expr.start.anchor.location, "window bounds are statically reversed")
+        if series is not None and series.kind == "series":
+            return Input("num", series.unit)
+        return None
+
+    def check_default(self, expr: Default) -> Input | None:
+        value = self.infer(expr.value)
+        fallback = self.infer(expr.fallback)
+        if value is None or fallback is None:
+            return None
+        if value.kind != fallback.kind:
+            self.error(expr.location, "default requires operands of the same type")
+            return None
+        if value.unit and fallback.unit and value.unit != fallback.unit:
+            self.error(expr.location, "default requires compatible units")
+            return None
+        self.diagnostics.append(Diagnostic(
+            expr.location.line, expr.location.column,
+            "default can change known results as data is filled in", "warning",
+        ))
+        return Input(value.kind, value.unit or fallback.unit)
 
 
 def check(

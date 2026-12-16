@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 from antlr4 import ParseTreeVisitor
 
 from engine.ast import (
-    Binary, Definition, Location, MissingTest, Name, Negation, NumberLiteral, Program,
-    Threshold,
+    Aggregate, Binary, BooleanLiteral, Default, Definition, Location, MissingTest, Name,
+    Negation, NumberLiteral, Program, Threshold, TimeBound,
 )
 
 if TYPE_CHECKING:
@@ -43,10 +43,14 @@ class _AstBuilder(ParseTreeVisitor):
         return Definition(_name(ctx.ID()), self.visit(ctx.expr()))
 
     def visitExpr(self, ctx):
+        if ctx.DEFAULT() is not None:
+            return Default(
+                self.visit(ctx.expr(0)), self.visit(ctx.expr(1)), _location(ctx.DEFAULT().symbol),
+            )
         right = self.visit(ctx.andExpr())
         if ctx.OR() is None:
             return right
-        return Binary("or", self.visit(ctx.expr()), right, _location(ctx.OR().symbol))
+        return Binary("or", self.visit(ctx.expr(0)), right, _location(ctx.OR().symbol))
 
     def visitAndExpr(self, ctx):
         right = self.visit(ctx.notExpr())
@@ -62,6 +66,10 @@ class _AstBuilder(ParseTreeVisitor):
     def visitAtom(self, ctx):
         if ctx.ID() is not None:
             return _name(ctx.ID())
+        if ctx.NUM() is not None:
+            return _number(ctx.NUM())
+        if ctx.TRUE() is not None or ctx.FALSE() is not None:
+            return BooleanLiteral(ctx.TRUE() is not None, _location(ctx.start))
         for child in ctx.getChildren():
             if hasattr(child, "getRuleIndex"):
                 return self.visit(child)
@@ -75,6 +83,8 @@ class _AstBuilder(ParseTreeVisitor):
         )
 
     def visitOperand(self, ctx):
+        if ctx.aggregate() is not None:
+            return self.visit(ctx.aggregate())
         return _number(ctx.NUM()) if ctx.NUM() is not None else _name(ctx.ID())
 
     def visitMissingTest(self, ctx):
@@ -85,6 +95,23 @@ class _AstBuilder(ParseTreeVisitor):
             _number(ctx.NUM()), tuple(self.visit(expr) for expr in ctx.expr()),
             _location(ctx.AT().symbol),
         )
+
+    def visitAggregate(self, ctx):
+        window = ctx.window()
+        return Aggregate(
+            ctx.start.text, _name(ctx.ID()), self.visit(window.timeBound(0)),
+            self.visit(window.timeBound(1)), window.LBRACKET() is not None,
+            window.RBRACKET() is not None, _location(ctx.start),
+        )
+
+    def visitTimeBound(self, ctx):
+        anchor = _name(ctx.ID())
+        if ctx.NUM() is None:
+            return TimeBound(anchor, NumberLiteral(Decimal(0), anchor.location))
+        offset = _number(ctx.NUM())
+        if ctx.MINUS() is not None:
+            offset = NumberLiteral(offset.value.copy_negate(), offset.location)
+        return TimeBound(anchor, offset)
 
 
 def parse(text: str) -> tuple[Program | None, list[ParseError]]:

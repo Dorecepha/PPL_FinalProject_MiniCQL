@@ -1,8 +1,8 @@
 // MiniCQL parser. Owner: Teammate 2.
 // Starting sketch of the core layers from the build guide (stage 4).
-// Precedence from loosest to tightest: or < and < not < atom (E/T/F pattern).
+// Precedence from loosest to tightest: default < or < and < not < atom.
 // comparison takes two operands, never a comparison, so a < b < c is a syntax error.
-// Time windows, aggregates, default, assume and scores wait for the semantics (stage 3).
+// Windowed extrema use exact timestamps and explicit interval delimiters.
 parser grammar MiniCQLParser;
 
 options { tokenVocab = MiniCQLLexer; }
@@ -12,13 +12,17 @@ statement   : define | report ;
 define      : DEFINE ID COLON expr ;
 report      : REPORT ID (COMMA ID)* ;
 
-expr        : expr OR andExpr | andExpr ;
+expr        : expr OR andExpr | expr DEFAULT expr | andExpr ;
 andExpr     : andExpr AND notExpr | notExpr ;
 notExpr     : NOT notExpr | atom ;
-atom        : comparison | atLeast | missingTest | ID | LPAREN expr RPAREN ;
+atom        : comparison | atLeast | missingTest | aggregate | ID | NUM | TRUE | FALSE
+            | LPAREN expr RPAREN ;
 
 comparison  : operand relop operand ;
-operand     : ID | NUM ;
+operand     : ID | NUM | aggregate ;
 relop       : GT | GE | LT | LE | EQ | NEQ ;
 missingTest : ID IS NOT? MISSING ;
 atLeast     : AT LEAST NUM OF LPAREN expr (COMMA expr)* RPAREN ;
+aggregate   : (MIN | MAX) ID WITHIN window ;
+window      : (LBRACKET | LPAREN) timeBound COMMA timeBound (RBRACKET | RPAREN) ;
+timeBound   : ID ((PLUS | MINUS) NUM HOURS)? ;
