@@ -14,9 +14,8 @@ Observed output on the synthetic inputs:
 1296 synthetic stays matched all four SIRS components and the total.
 ```
 
-Each observed variable has one timestamp at admission. The real-data P7
-check still requires the MIMIC-IV demo loader, source mappings, and reference
-export. The window boundary tests live in
+Each observed variable has one timestamp at admission. The real-data
+comparison follows below. The window boundary tests live in
 [test_windowed_pipeline.py](../../tests/test_windowed_pipeline.py).
 
 ## MIMIC-IV demo comparison
@@ -44,6 +43,8 @@ instructions](../../data/README.md#sirs-demo-slice).
 
 Source revision `e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2`. The command can
 write the complete per-stay reference in the ignored local data directory.
+The exported CSV from this run has SHA-256
+`bf8a5fa98cd34d06ad7d2d69327531b64074552ea3a12161b0f638e06ca95165`.
 [MIMIC-IV Demo 2.2](https://physionet.org/content/mimic-iv-demo/2.2/) ·
 [Pinned DuckDB SIRS query](https://github.com/MIT-LCP/mimic-code/blob/e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2/mimic-iv/concepts_duckdb/score/sirs.sql)
 
