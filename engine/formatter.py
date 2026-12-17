@@ -1,0 +1,81 @@
+"""Render a parsed MiniCQL program as canonical source."""
+
+from engine.ast import (
+    Aggregate, BandScore, Binary, BooleanLiteral, Default, Expr, MissingTest, Name, Negation,
+    NumberLiteral, NumericReduction, Program, ScoreBand, Threshold, TimeBound,
+)
+
+
+def _bound(bound: TimeBound) -> str:
+    offset = bound.offset.value
+    if not offset:
+        return bound.anchor.text
+    sign = "-" if offset < 0 else "+"
+    return f"{bound.anchor.text} {sign} {offset.copy_abs():f} hours"
+
+
+def _interval(lower: str, upper: str, include_start: bool, include_end: bool) -> str:
+    return f"{'[' if include_start else '('}{lower}, {upper}{']' if include_end else ')'}"
+
+
+def _window(window) -> str:
+    return _interval(_bound(window.start), _bound(window.end), window.include_start, window.include_end)
+
+
+def _expression(expr: Expr) -> str:
+    match expr:
+        case Name():
+            return expr.text
+        case NumberLiteral():
+            return f"{expr.value:f}"
+        case BooleanLiteral():
+            return "true" if expr.value else "false"
+        case Binary():
+            return f"({_expression(expr.left)} {expr.operator} {_expression(expr.right)})"
+        case Negation():
+            return f"not {_expression(expr.operand)}"
+        case Default():
+            return f"({_expression(expr.value)} default {_expression(expr.fallback)})"
+        case Threshold():
+            operands = ", ".join(map(_expression, expr.operands))
+            return f"at least {_expression(expr.count)} of ({operands})"
+        case MissingTest():
+            return f"{expr.operand.text} is {'not ' if expr.negated else ''}missing"
+        case Aggregate():
+            return f"{expr.operator} {expr.series.text} within {_window(expr)}"
+        case NumericReduction():
+            return f"{expr.operator} of ({', '.join(map(_expression, expr.operands))})"
+    raise TypeError(f"cannot format expression {type(expr).__name__}")
+
+
+def _band(band: ScoreBand) -> str:
+    lower = "-inf" if band.lower is None else f"{band.lower:f}"
+    upper = "+inf" if band.upper is None else f"{band.upper:f}"
+    interval = _interval(lower, upper, band.include_lower, band.include_upper)
+    return f"    {interval} -> {_expression(band.points)}"
+
+
+def format_program(program: Program) -> str:
+    """Print the AST without original comments, whitespace, or source locations."""
+    lines = [
+        f"assume {item.name.text} = {_expression(item.value)}"
+        for item in program.assumptions
+    ]
+    for item in program.definitions:
+        expr = item.expression
+        if isinstance(expr, BandScore):
+            lines.append(f"score {item.name.text} from {_expression(expr.operand)}:")
+            lines.extend(map(_band, expr.bands))
+        else:
+            lines.append(f"define {item.name.text}: {_expression(expr)}")
+    for item in program.onsets:
+        line = f"onset {item.name.text}: earliest time when {_expression(item.predicate)}"
+        if item.window is not None:
+            line += f" at {item.window.time.text} within {_window(item.window)}"
+        line += f" ordered by {', '.join(key.text for key in item.order)}"
+        if item.output_time.text != item.order[0].text:
+            line += f" return {item.output_time.text}"
+        lines.append(line)
+    if program.reports:
+        lines.append(f"report {', '.join(item.text for item in program.reports)}")
+    return "\n".join(lines) + "\n"

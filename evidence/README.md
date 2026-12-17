@@ -13,6 +13,12 @@ connectives, numeric comparisons, arbitrary threshold cardinality, and
 counterexamples for missingness and Boolean defaults. Run the scalar checks with
 `python -m pytest tests/test_p1_kleene.py tests/test_core_logic.py tests/test_refinement.py`.
 
+The [generated and corpus round-trip checks](../tests/test_source_roundtrip.py)
+format and reparse the rules, compare their ASTs apart from locations, and
+verify that generated scalar programs keep known results as unknown inputs
+are filled in. The [ANTLR ambiguity suite](../tests/test_no_ambiguity.py)
+checks the corpus and uses a deliberately ambiguous grammar as a positive control.
+
 The [scalar and window mutation run](mutation/README.md) records which mutations
 the focused tests kill and what the remaining changes affect.
 

@@ -58,6 +58,13 @@ assumption and selects an ordered onset from supplied infection episodes and
 ICU SOFA labels. See the
 [synthetic rolling and onset comparison](../evidence/differential/README.md#rolling-sofa-and-sepsis-3-onset).
 
+The [paper-style Sepsis-3 predicate](core/sepsis3.cql) checks a supplied
+current and baseline SOFA in a caller-established acute context with
+suspected or documented infection. Unknowns follow the numbered semantics.
+The [paired cases](../tests/test_sepsis3_paper.py) cover a flat but elevated
+baseline, a two-point increase, and missing baseline or context.
+See [decision 0027](../decisions/0027-paper-sepsis3-supplied-context.md).
+
 **Septic shock is out of scope.** Its definition requires "adequate fluid resuscitation"
 (Singer 2016 Box 3, p. 805), which no structured field records, so no rule could state it
 honestly. Recorded here and in `coverage.md` §3 so the exclusion is cited rather than
