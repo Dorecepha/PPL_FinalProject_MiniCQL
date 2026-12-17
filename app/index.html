@@ -3,36 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Definition workbench · MiniCQL</title>
+  <title>${title_prefix}Definition workbench · MiniCQL</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
+  <script src="/workbench.js" defer></script>
 </head>
 <body>
   <header class="topbar">
-    <div class="shell bar-content"><strong>MiniCQL</strong><span>Snapshot comparison</span></div>
+    <div class="shell bar-content"><strong>MiniCQL</strong></div>
   </header>
   <main class="shell">
     <header class="intro">
       <h1>Definition workbench</h1>
-      <p>Compare two rules on six synthetic ICU snapshots.</p>
+      <p>6 synthetic ICU stays</p>
     </header>
     <section aria-labelledby="rules-title">
-      <h2 id="rules-title">Rule definitions</h2>
-      <details class="schema">
-        <summary>Available inputs</summary>
-        <ul>$schema</ul>
-      </details>
-      <form method="post" action="/">
+      <h2 id="rules-title" class="visually-hidden">Rule definitions</h2>
+      <form id="rule-form" method="post" action="/">
         <div class="editors">
           <div class="editor">
-            <label for="a">Rule A</label>
-            <textarea id="a" name="a" maxlength="$limit" spellcheck="false">
+            <div class="editor-header">
+              <label for="a">Rule A</label>
+              <button type="button" class="open-file" aria-label="Open file for Rule A" aria-describedby="a-file-status" hidden>Open file</button>
+              <input id="a-file" type="file" accept=".cql" hidden>
+            </div>
+            <p id="a-file-status" class="file-status" role="status"></p>
+            <textarea id="a" name="a" maxlength="$limit" spellcheck="false"$a_attrs>
 $a_source</textarea>
             $a_notices
           </div>
           <div class="editor">
-            <label for="b">Rule B</label>
-            <textarea id="b" name="b" maxlength="$limit" spellcheck="false">
+            <div class="editor-header">
+              <label for="b">Rule B</label>
+              <button type="button" class="open-file" aria-label="Open file for Rule B" aria-describedby="b-file-status" hidden>Open file</button>
+              <input id="b-file" type="file" accept=".cql" hidden>
+            </div>
+            <p id="b-file-status" class="file-status" role="status"></p>
+            <textarea id="b" name="b" maxlength="$limit" spellcheck="false"$b_attrs>
 $b_source</textarea>
             $b_notices
           </div>
@@ -40,11 +47,17 @@ $b_source</textarea>
         <div class="actions">
           <button type="submit">Run comparison</button>
           <a href="/">Reset examples</a>
+          <p id="run-status" role="status">$run_status</p>
         </div>
       </form>
+      $run_errors
+      <details class="schema">
+        <summary>Available inputs</summary>
+        <ul>$schema</ul>
+      </details>
     </section>
     <section class="results" aria-labelledby="results-title">
-      <h2 id="results-title">Comparison results</h2>
+      <h2 id="results-title"$results_focus>Comparison results</h2>
       $results
     </section>
   </main>

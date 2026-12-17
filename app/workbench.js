@@ -1,0 +1,129 @@
+"use strict";
+
+const form = document.getElementById("rule-form");
+const editors = form.querySelectorAll("textarea");
+const runStatus = document.getElementById("run-status");
+const initialStatus = runStatus.textContent;
+const hasResults = Boolean(document.querySelector(".table-wrap"));
+const runButton = form.querySelector("button[type='submit']");
+const pendingFiles = new Set();
+
+function updateRunStatus() {
+  const edited = Array.from(editors).some((editor) => editor.value !== editor.defaultValue);
+  runStatus.textContent = edited
+    ? (hasResults ? "Rule edits pending · Showing previous run" : "Rule edits pending")
+    : initialStatus;
+}
+
+form.addEventListener("input", updateRunStatus);
+window.addEventListener("pageshow", updateRunStatus);
+
+for (const editor of editors) {
+  const chooser = document.getElementById(editor.id + "-file");
+  const feedback = document.getElementById(editor.id + "-file-status");
+  const open = editor.closest(".editor").querySelector(".open-file");
+  let selection = 0;
+
+  function showFileStatus(message, isError = false) {
+    feedback.textContent = message;
+    feedback.classList.toggle("error", isError);
+  }
+
+  function finishLoading() {
+    pendingFiles.delete(editor);
+    runButton.disabled = pendingFiles.size > 0;
+  }
+
+  editor.addEventListener("input", () => {
+    if (!pendingFiles.has(editor)) return;
+    selection += 1;
+    finishLoading();
+    showFileStatus("File opening canceled because the rule was edited.");
+  });
+
+  chooser.addEventListener("change", async () => {
+    const file = chooser.files[0];
+    if (!file) return;
+    chooser.value = "";
+    const current = ++selection;
+    const maximum = editor.maxLength;
+    const tooLong = "Choose a rule with at most " + maximum.toLocaleString("en-US") + " characters.";
+    if (!/\.cql$/i.test(file.name)) {
+      finishLoading();
+      showFileStatus("Choose a .cql rule file.", true);
+      return;
+    }
+    // A UTF-8 code point uses at most four bytes. Allow three more for a BOM.
+    if (file.size > maximum * 4 + 3) {
+      finishLoading();
+      showFileStatus(tooLong, true);
+      return;
+    }
+
+    pendingFiles.add(editor);
+    runButton.disabled = true;
+    showFileStatus("Opening " + file.name + "…");
+    let source;
+    try {
+      const bytes = await file.arrayBuffer();
+      source = new TextDecoder("utf-8", {fatal: true}).decode(bytes).replace(/\r\n?/g, "\n");
+    } catch {
+      if (current === selection) {
+        finishLoading();
+        showFileStatus("Could not read this file as UTF-8.", true);
+      }
+      return;
+    }
+    if (current !== selection) return;
+    finishLoading();
+    if (Array.from(source).length > maximum) {
+      showFileStatus(tooLong, true);
+      return;
+    }
+    editor.value = source;
+    showFileStatus("Loaded " + file.name);
+    updateRunStatus();
+  });
+
+  open.addEventListener("click", () => chooser.click());
+  open.hidden = false;
+}
+
+for (const button of document.querySelectorAll(".evidence-toggle")) {
+  const evidence = document.getElementById(button.getAttribute("aria-controls"));
+  const stay = button.closest("tr").id;
+
+  function showEvidence(expanded) {
+    evidence.hidden = !expanded;
+    const action = expanded ? "Hide" : "View";
+    button.textContent = action;
+    button.setAttribute("aria-label", action + " evidence for " + stay);
+    button.setAttribute("aria-expanded", String(expanded));
+  }
+
+  showEvidence(false);
+  button.hidden = false;
+  button.addEventListener("click", () => showEvidence(evidence.hidden));
+}
+
+const errors = document.getElementById("run-errors");
+if (errors) {
+  errors.focus();
+  for (const link of errors.querySelectorAll("a")) {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      const editor = document.getElementById(link.hash.slice(1));
+      editor.focus();
+      if (link.dataset.line && editor.value === editor.defaultValue) {
+        const lines = editor.value.split("\n");
+        const line = Number(link.dataset.line) - 1;
+        // ANTLR columns count code points, while textarea offsets count UTF-16 units.
+        const prefix = Array.from(lines[line] ?? "").slice(0, Number(link.dataset.column)).join("");
+        const offset = lines.slice(0, line).reduce((length, text) => length + text.length + 1, 0);
+        editor.setSelectionRange(offset + prefix.length, offset + prefix.length);
+      }
+    });
+  }
+} else {
+  document.querySelector("[data-run-target]")?.focus();
+}

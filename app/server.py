@@ -23,7 +23,7 @@ def _value(value: Scalar) -> str:
     return str(value)
 
 
-def _notices(rule: Rule) -> str:
+def _notices(rule: Rule, side: str) -> str:
     lines = []
     for item in rule.diagnostics:
         location = f" · line {item.line}, column {item.column}" if item.line is not None else ""
@@ -32,32 +32,75 @@ def _notices(rule: Rule) -> str:
             f'<li class="{item.severity}"><strong>{escape(label)}</strong><br>'
             f'{escape(item.message)}</li>'
         )
-    return f'<ul class="notices">{"".join(lines)}</ul>' if lines else ""
+    return f'<ul id="{side}-diagnostics" class="notices">{"".join(lines)}</ul>' if lines else ""
+
+
+def _run_errors(result: Comparison) -> str:
+    links = []
+    for side, rule in (("a", result.a), ("b", result.b)):
+        for item in rule.diagnostics:
+            if item.severity != "error":
+                continue
+            location = ""
+            position = ""
+            if item.line is not None and item.column is not None:
+                location = f" · line {item.line}, column {item.column}"
+                position = f' data-line="{item.line}" data-column="{item.column}"'
+            links.append(
+                f'<li><a href="#{side}"{position}>Rule {side.upper()} · '
+                f'{escape(item.phase)} error{location}</a></li>'
+            )
+    if not links:
+        return ""
+    return (
+        '<div class="run-errors" id="run-errors" tabindex="-1" aria-labelledby="run-error-title" role="group">'
+        '<h2 id="run-error-title">Comparison blocked</h2>'
+        f'<ul>{"".join(links)}</ul></div>'
+    )
+
+
+def _outcome(value: Scalar) -> str:
+    label = "Unknown" if value is None else "Flagged" if value else "Not flagged"
+    return f'<span class="flag {_value(value).lower()}">{label}</span>'
+
+
+def _input_value(name: str, value: Scalar) -> str:
+    if value is None:
+        return '<span class="missing">Missing</span>'
+    unit = SCHEMA[name].unit
+    return escape(f"{_value(value)} {unit}" if unit else _value(value))
 
 
 def _results(result: Comparison) -> str:
     if not result.rows:
-        return '<p class="empty">Resolve the errors above to compare the rules.</p>'
+        return '<p class="empty">Comparison unavailable. Fix the rule errors and run again.</p>'
 
     cards = "".join(f"<div><dt>{label}</dt><dd>{count}</dd></div>"
                     for label, count in result.counts.items())
     rows = []
     for row in result.rows:
-        inputs = "".join(f"<li><code>{name}</code> {_value(value)}</li>" for name, value in row.inputs.items())
+        stay = escape(row.stay)
+        inputs = "".join(
+            f"<div><dt><code>{escape(name)}</code></dt><dd>{_input_value(name, value)}</dd></div>"
+            for name, value in row.inputs.items()
+        )
         details = []
         for side, entries in (("A", row.a_details), ("B", row.b_details)):
-            terms = "".join(f"<li><code>{escape(name)}</code> {_value(value)}</li>"
-                            for name, value in entries.items())
-            details.append(f"<div><strong>Rule {side}</strong><ul>{terms}</ul></div>")
-
-        a, b = _value(row.a), _value(row.b)
+            terms = "".join(
+                f"<div><dt><code>{escape(name)}</code></dt><dd>{_value(value)}</dd></div>"
+                for name, value in entries.items()
+            )
+            details.append(f"<div><strong>Rule {side} criteria</strong><dl>{terms}</dl></div>")
         rows.append(
-            f'<tr><th scope="row"><code>{escape(row.stay)}</code></th>'
-            f'<td><span class="flag {a.lower()}">{a}</span></td>'
-            f'<td><span class="flag {b.lower()}">{b}</span></td>'
-            f'<td><details><summary>View evidence</summary>'
-            f'<div class="detail-grid"><div><strong>Snapshot</strong><ul>{inputs}</ul></div>'
-            f'{"".join(details)}</div></details></td></tr>'
+            f'<tr id="{stay}"><th scope="row"><code>{stay}</code></th>'
+            f'<td>{_outcome(row.a)}</td><td>{_outcome(row.b)}</td>'
+            f'<td class="category">{escape(row.category)}</td>'
+            f'<td><button class="evidence-toggle" type="button" aria-expanded="true" '
+            f'aria-controls="evidence-{stay}" aria-label="Hide evidence for {stay}" hidden>Hide</button></td></tr>'
+            f'<tr id="evidence-{stay}" class="evidence-row">'
+            f'<td colspan="5"><div class="detail-grid" role="group" aria-label="Evidence for {stay}">'
+            f'<div><strong>Snapshot inputs</strong><dl>{inputs}</dl></div>'
+            f'{"".join(details)}</div></td></tr>'
         )
     return (
         f'<dl class="counts">{cards}</dl>'
@@ -65,22 +108,34 @@ def _results(result: Comparison) -> str:
         '<div class="table-wrap" role="region" aria-label="Per-stay comparison" tabindex="0">'
         f'<table><thead><tr><th scope="col">Stay</th>'
         f'<th scope="col">A · <code>{escape(result.a.report)}</code></th>'
-        f'<th scope="col">B · <code>{escape(result.b.report)}</code></th>'
+        f'<th scope="col">B · <code>{escape(result.b.report)}</code></th><th scope="col">Category</th>'
         f'<th scope="col">Evidence</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
     )
 
 
-def render(result: Comparison) -> str:
+def render(result: Comparison, *, submitted: bool = False) -> str:
     template = Template((_ASSETS / "index.html").read_text(encoding="utf-8"))
     schema = "".join(
         f'<li><code>{name}</code>{f" · {spec.unit}" if spec.unit else ""}</li>'
         for name, spec in SCHEMA.items()
     )
+    run_errors = _run_errors(result)
     return template.substitute(
+        title_prefix="Error: " if run_errors else "",
         a_source=escape(result.a.source), b_source=escape(result.b.source),
-        a_notices=_notices(result.a), b_notices=_notices(result.b),
+        a_attrs=_editor_attributes(result.a, "a"), b_attrs=_editor_attributes(result.b, "b"),
+        a_notices=_notices(result.a, "a"), b_notices=_notices(result.b, "b"),
+        run_errors=run_errors, run_status="Comparison complete" if result.rows else "",
+        results_focus=' tabindex="-1" data-run-target' if submitted and result.rows else "",
         results=_results(result), schema=schema, limit=MAX_RULE_LENGTH,
     )
+
+
+def _editor_attributes(rule: Rule, side: str) -> str:
+    if not rule.diagnostics:
+        return ""
+    invalid = ' aria-invalid="true"' if any(item.severity == "error" for item in rule.diagnostics) else ""
+    return f' aria-describedby="{side}-diagnostics"{invalid}'
 
 
 class WorkbenchHandler(BaseHTTPRequestHandler):
@@ -98,6 +153,8 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             self._send("text/html", render(compare(*presets())))
         elif path == "/style.css":
             self._send("text/css", (_ASSETS / "style.css").read_text(encoding="utf-8"))
+        elif path == "/workbench.js":
+            self._send("text/javascript", (_ASSETS / "workbench.js").read_text(encoding="utf-8"))
         else:
             self.send_error(404)
 
@@ -124,7 +181,7 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         except ValueError:
             self.send_error(400, "Supply both rule sources")
             return
-        self._send("text/html", render(compare(a, b)))
+        self._send("text/html", render(compare(a, b), submitted=True))
 
 
 def create_server(port: int) -> ThreadingHTTPServer:

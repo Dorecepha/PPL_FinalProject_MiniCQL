@@ -65,10 +65,29 @@ def test_an_app_contract_error_reports_multiple_report_sites():
 
 
 def test_valid_warning_stays_visible_with_results():
+    from app.server import render
+
     _, b = presets()
     outcome = compare("define Flag: temp is missing\nreport Flag", b)
     assert [diagnostic.severity for diagnostic in outcome.a.diagnostics] == ["warning"]
     assert outcome.rows[-1].a is True
+    page = render(outcome)
+    assert 'id="a-diagnostics"' in page
+    assert "semantic warning" in page
+    assert "stay-06" in page
+    assert "Comparison unavailable" not in page
+
+
+def test_failed_comparison_links_errors_from_both_editors():
+    from app.server import render
+
+    page = render(compare("define A true\nreport A", "define B: typo\nreport B"))
+    assert 'href="#a" data-line="1" data-column="9"' in page
+    assert 'href="#b" data-line="1" data-column="10"' in page
+    assert "syntax error" in page
+    assert "semantic error" in page
+    assert "Comparison unavailable" in page
+    assert "Per-stay comparison" not in page
 
 
 def test_browser_newlines_do_not_consume_extra_space_in_the_source_limit():
@@ -96,12 +115,24 @@ def test_workbench_serves_the_demo_and_reruns_a_form_submission():
             assert "stay-06" in page
             assert "Unknown</dt><dd>2" in page
             assert 'role="region" aria-label="Per-stay comparison" tabindex="0"' in page
+            stay = page.split('<tr id="stay-05">', 1)[1].split("</tr>", 1)[0]
+            assert '<span class="flag unknown">Unknown</span>' in stay
+            assert '<span class="flag true">Flagged</span>' in stay
+            assert '<td class="category">Unknown</td>' in stay
+            evidence = page.split('<tr id="evidence-stay-05"', 1)[1].split("</tr>", 1)[0]
+            assert 'colspan="5"' in evidence
+            assert '<dt><code>wbc</code></dt><dd><span class="missing">Missing</span></dd>' in evidence
+            assert "<dd>95 mmHg</dd>" in evidence
+            assert '<dt><code>BadWBC</code></dt><dd>Unknown</dd>' in evidence
             with urlopen(base + "/style.css", timeout=5) as response:
                 assert response.headers.get_content_type() == "text/css"
+            with urlopen(base + "/workbench.js", timeout=5) as response:
+                assert response.headers.get_content_type() == "text/javascript"
             form = urlencode({"a": "define Flag: true <tag>\nreport Flag", "b": presets()[1]})
             with urlopen(base, data=form.encode(), timeout=5) as response:
                 edited = response.read().decode()
             assert "syntax error" in edited
+            assert "Comparison unavailable" in edited
             assert "&lt;tag&gt;" in edited
             assert "<tag>" not in edited
             assert "stay-06" not in edited

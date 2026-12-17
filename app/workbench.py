@@ -57,6 +57,10 @@ class ComparisonRow:
     a_details: Mapping[str, Scalar]
     b_details: Mapping[str, Scalar]
 
+    @property
+    def category(self) -> str:
+        return _BUCKETS.get((self.a, self.b), "Unknown")
+
 
 @dataclass(frozen=True, slots=True)
 class Comparison:
@@ -126,8 +130,9 @@ def compare(a_source: str, b_source: str) -> Comparison:
     for stay, a_result, b_result in zip(_COHORT, *runs, strict=True):
         a_flag, = a_result.reports.values()
         b_flag, = b_result.reports.values()
-        counts[_BUCKETS.get((a_flag, b_flag), "Unknown")] += 1
-        rows.append(ComparisonRow(
+        row = ComparisonRow(
             stay.stay, dict(stay.values), a_flag, b_flag, a_result.sub_rules, b_result.sub_rules,
-        ))
+        )
+        counts[row.category] += 1
+        rows.append(row)
     return Comparison(a, b, counts, tuple(rows))
