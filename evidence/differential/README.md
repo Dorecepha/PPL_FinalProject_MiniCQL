@@ -86,8 +86,25 @@ infection episodes.
 
 The cases cover prior-hour contributions, separate component peaks,
 window boundaries, and absent reference rows. MiniCQL retains one result
-per supplied stay. The comparison projects rows with known onset. Real
-MIMIC-IV Sepsis-3 P7 evidence still needs the hourly measurement mapping
-and infection pairing for the demo cohort.
+per supplied stay. The comparison projects rows with known onset.
 [Pinned SOFA SQL](https://github.com/MIT-LCP/mimic-code/blob/e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2/mimic-iv/concepts/score/sofa.sql) ·
 [Pinned Sepsis-3 SQL](https://github.com/MIT-LCP/mimic-code/blob/e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2/mimic-iv/concepts/sepsis/sepsis3.sql)
+
+### MIMIC-IV Demo 2.2 Sepsis-3 result
+
+| Check | Result |
+| --- | ---: |
+| Demo ICU stays compared | 140 |
+| Reference rows with onset | 62 |
+| MiniCQL rows with onset | 62 |
+| Stays without onset in either implementation | 78 |
+| Missing or extra evaluated stays | 0 |
+| Row presence differences | 0 |
+| Onset timestamp differences | 0 |
+
+MiniCQL and the pinned reference consume the same upstream hourly
+measurements and paired infection episodes. They calculate SOFA
+components, rolling totals, and onset independently. This is a P7
+comparison of row presence and onset timestamps. See the
+[download and run instructions](../../data/README.md#sepsis-3-demo-slice)
+and the [pinned DuckDB Sepsis-3 query](https://github.com/MIT-LCP/mimic-code/blob/e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2/mimic-iv/concepts_duckdb/sepsis/sepsis3.sql).
