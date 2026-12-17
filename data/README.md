@@ -29,3 +29,22 @@ measurement concepts. MiniCQL receives timed vitals by ICU stay and laboratory
 measurements by subject, with PaCO₂ restricted to arterial specimens. The
 reference uses its own first-day windows and SIRS query. The comparison checks
 the stay set, the four raw components, and the total.
+
+## Sepsis-3 demo slice
+
+From the repository root, with the ANTLR parser generated and the local
+virtual environment active, run:
+
+```bash
+python -m evidence.differential.check_sepsis3_demo --download
+```
+
+The runner verifies the same three CSVs used by SIRS and four additional
+CSVs: microbiology events, prescriptions, ICU input events, and ICU
+output events. It verifies and executes the pinned DuckDB SQL. Omit
+`--download` after populating the cache to run offline.
+
+MiniCQL receives hourly measurements before scoring and the upstream
+paired infection episodes. The [mapping decision](../decisions/0020-demo-sepsis3-mapping.md)
+describes the interface. The [Sepsis-3 result](../evidence/differential/README.md#mimic-iv-demo-22-sepsis-3-result)
+covers row presence and onset across the demo ICU roster.

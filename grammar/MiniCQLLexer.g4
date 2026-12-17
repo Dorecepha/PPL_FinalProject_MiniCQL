@@ -23,6 +23,18 @@ HOURS   : 'hours' ;
 DEFAULT : 'default' ;
 TRUE    : 'true' ;
 FALSE   : 'false' ;
+SCORE   : 'score' ;
+FROM    : 'from' ;
+INF     : 'inf' ;
+SUM     : 'sum' ;
+ASSUME  : 'assume' ;
+ONSET   : 'onset' ;
+EARLIEST : 'earliest' ;
+TIME     : 'time' ;
+WHEN     : 'when' ;
+ORDERED  : 'ordered' ;
+BY       : 'by' ;
+RETURN   : 'return' ;
 
 GE      : '>=' ;
 LE      : '<=' ;
@@ -39,6 +51,7 @@ LBRACKET : '[' ;
 RBRACKET : ']' ;
 PLUS     : '+' ;
 MINUS    : '-' ;
+ARROW    : '->' ;
 
 NUM     : [0-9]+ ('.' [0-9]+)? ;
 ID      : [a-zA-Z] [a-zA-Z0-9_]* ;

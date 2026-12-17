@@ -4,9 +4,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
-from engine.ast import Aggregate, Binary, BooleanLiteral, Default, Definition, Expr
+from engine.ast import Aggregate, Assumption, BandScore, Binary, BooleanLiteral, Default, Definition, Expr
 from engine.ast import Location, MissingTest, Name, Negation
-from engine.ast import NumberLiteral, Program, Threshold
+from engine.ast import NumberLiteral, NumericReduction, Onset, Program, Threshold, TimeBound
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +35,8 @@ class CheckedProgram:
     inputs: tuple[tuple[str, Input], ...]
     definitions: tuple[Definition, ...]
     reports: tuple[Name, ...]
+    assumptions: tuple[Assumption, ...] = ()
+    onsets: tuple[Onset, ...] = ()
 
 
 _BOOL = Input("bool")
@@ -94,6 +96,10 @@ class _Checker:
                 return self.check_default(expr)
             case Aggregate():
                 return self.check_aggregate(expr)
+            case BandScore():
+                return self.check_bands(expr)
+            case NumericReduction():
+                return self.check_reduction(expr)
             case Negation():
                 self.require_boolean(expr.operand)
             case MissingTest():
@@ -131,21 +137,36 @@ class _Checker:
         series = self.resolve(expr.series)
         if series is not None and series.kind != "series":
             self.error(expr.series.location, "aggregate requires a numeric series")
-        for bound in (expr.start, expr.end):
-            anchor = self.resolve(bound.anchor)
-            if anchor is not None and anchor.kind != "time":
-                self.error(bound.anchor.location, "window bound requires a timestamp")
+        self.check_window(expr.start, expr.end)
+        if series is not None and series.kind == "series":
+            return Input("num", series.unit)
+        return None
+
+    def require_timestamp(self, name: Name) -> None:
+        actual = self.resolve(name)
+        if actual is not None and actual.kind != "time":
+            self.error(name.location, "window or ordering key requires a timestamp")
+
+    def check_window(self, start: TimeBound, end: TimeBound) -> None:
+        for bound in (start, end):
+            self.require_timestamp(bound.anchor)
             offset = bound.offset.value
             if offset != offset.to_integral_value():
                 self.error(bound.offset.location, "window offset must be whole hours")
         if (
-            expr.start.anchor.text == expr.end.anchor.text
-            and expr.start.offset.value > expr.end.offset.value
+            start.anchor.text == end.anchor.text and start.offset.value > end.offset.value
         ):
-            self.error(expr.start.anchor.location, "window bounds are statically reversed")
-        if series is not None and series.kind == "series":
-            return Input("num", series.unit)
-        return None
+            self.error(start.anchor.location, "window bounds are statically reversed")
+
+    def check_onset(self, onset: Onset) -> None:
+        self.require_boolean(onset.predicate)
+        for key in onset.order:
+            self.require_timestamp(key)
+        if onset.output_time.text not in (onset.order[0].text, onset.order[-1].text):
+            self.error(onset.output_time.location, "reported timestamp must be the last ordering key")
+        if onset.window is not None:
+            self.require_timestamp(onset.window.time)
+            self.check_window(onset.window.start, onset.window.end)
 
     def check_default(self, expr: Default) -> Input | None:
         value = self.infer(expr.value)
@@ -164,24 +185,84 @@ class _Checker:
         ))
         return Input(value.kind, value.unit or fallback.unit)
 
+    def check_bands(self, expr: BandScore) -> Input:
+        operand = self.infer(expr.operand)
+        if operand is not None and operand.kind != "num":
+            self.error(expr.operand.location, "score requires a numeric source")
+        for band in expr.bands:
+            if (band.lower is None and band.include_lower) or (
+                band.upper is None and band.include_upper
+            ):
+                self.error(band.location, "an unbounded band endpoint must be open")
+            if band.lower is not None and band.upper is not None and (
+                band.lower > band.upper
+                or (band.lower == band.upper and not (band.include_lower and band.include_upper))
+            ):
+                self.error(band.location, "score band is empty or reversed")
+            if band.points.value != band.points.value.to_integral_value():
+                self.error(band.points.location, "score points must be a nonnegative integer")
+
+        for left, right in zip(expr.bands, expr.bands[1:]):
+            if left.upper is None or right.lower is None or left.upper > right.lower:
+                self.error(right.location, "score bands overlap or are out of order")
+            elif left.upper < right.lower or not (left.include_upper or right.include_lower):
+                self.error(right.location, "gap between score bands")
+            elif left.include_upper and right.include_lower:
+                self.error(right.location, "score bands overlap at the shared endpoint")
+        return _NUM
+
+    def check_reduction(self, expr: NumericReduction) -> Input:
+        unit = None
+        for operand in expr.operands:
+            actual = self.infer(operand)
+            if actual is None:
+                continue
+            if actual.kind != "num":
+                self.error(operand.location, f"{expr.operator} requires numeric operands")
+            elif actual.unit is not None:
+                if unit is not None and unit != actual.unit:
+                    self.error(operand.location, f"{expr.operator} requires compatible units")
+                unit = actual.unit
+        return Input("num", unit)
+
 
 def check(
     ast: Program, schema: Mapping[str, Input], *, boolean_reports: bool = False,
 ) -> tuple[CheckedProgram | None, list[Diagnostic]]:
     """Check a parsed program and return any errors or warnings."""
     checker = _Checker(schema)
+    names = set(schema)
+    for assumption in ast.assumptions:
+        name = assumption.name
+        if name.text in names:
+            checker.error(name.location, f"duplicate name {name.text!r}")
+            continue
+        names.add(name.text)
+        checker.types[name.text] = checker.infer(assumption.value)
+        checker.diagnostics.append(Diagnostic(
+            name.location.line, name.location.column, "rule uses a declared assumption", "warning",
+        ))
     for definition in ast.definitions:
         name = definition.name
-        if name.text in schema or name.text in checker.definitions:
+        if name.text in names:
             checker.error(name.location, f"duplicate name {name.text!r}")
         else:
+            names.add(name.text)
             checker.definitions[name.text] = definition
 
     for definition in checker.definitions.values():
         checker.resolve(definition.name)
+    onsets = set()
+    for onset in ast.onsets:
+        name = onset.name
+        if name.text in names:
+            checker.error(name.location, f"duplicate name {name.text!r}")
+        names.add(name.text)
+        onsets.add(name.text)
+        checker.check_onset(onset)
     for name in ast.reports:
-        if name.text not in checker.definitions:
-            checker.error(name.location, f"report requires a definition named {name.text!r}")
+        if name.text not in checker.definitions and name.text not in onsets:
+            checker.error(name.location, f"report requires a definition or onset named {name.text!r}")
 
     if any(item.severity == "error" for item in checker.diagnostics):
         return None, checker.diagnostics
@@ -194,6 +275,6 @@ def check(
             return None, checker.diagnostics
 
     return (
-        CheckedProgram(tuple(schema.items()), tuple(checker.ordered), ast.reports),
+        CheckedProgram(tuple(schema.items()), tuple(checker.ordered), ast.reports, ast.assumptions, ast.onsets),
         checker.diagnostics,
     )

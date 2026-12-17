@@ -8,8 +8,9 @@ from typing import TYPE_CHECKING
 from antlr4 import ParseTreeVisitor
 
 from engine.ast import (
-    Aggregate, Binary, BooleanLiteral, Default, Definition, Location, MissingTest, Name,
-    Negation, NumberLiteral, Program, Threshold, TimeBound,
+    Aggregate, Assumption, BandScore, Binary, BooleanLiteral, Default, Definition, Location,
+    MissingTest, Name, Negation, NumberLiteral, NumericReduction, Onset, OnsetWindow, Program,
+    ScoreBand, Threshold, TimeBound,
 )
 
 if TYPE_CHECKING:
@@ -32,15 +33,67 @@ class _AstBuilder(ParseTreeVisitor):
     def visitProgram(self, ctx):
         definitions = []
         reports = []
+        assumptions = []
+        onsets = []
         for statement in ctx.statement():
             if statement.define() is not None:
                 definitions.append(self.visit(statement.define()))
+            elif statement.score() is not None:
+                definitions.append(self.visit(statement.score()))
+            elif statement.assumption() is not None:
+                assumptions.append(self.visit(statement.assumption()))
+            elif statement.onset() is not None:
+                onsets.append(self.visit(statement.onset()))
             else:
                 reports.extend(_name(node) for node in statement.report().ID())
-        return Program(tuple(definitions), tuple(reports))
+        return Program(tuple(definitions), tuple(reports), tuple(assumptions), tuple(onsets))
+
+    def visitAssumption(self, ctx):
+        constant = ctx.constant()
+        return Assumption(_name(ctx.ID()), self.visit(constant))
+
+    def visitConstant(self, ctx):
+        number = ctx.signedNumber()
+        if number is not None:
+            return NumberLiteral(self.visit(number), _location(ctx.start))
+        return BooleanLiteral(ctx.TRUE() is not None, _location(ctx.start))
+
+    def visitOnset(self, ctx):
+        order = tuple(_name(key.ID()) for key in ctx.orderKey())
+        output_time = _name(ctx.ID(1)) if ctx.RETURN() is not None else order[0]
+        window = self.visit(ctx.onsetWindow()) if ctx.onsetWindow() is not None else None
+        return Onset(_name(ctx.ID(0)), self.visit(ctx.expr()), order, output_time, window)
+
+    def visitOnsetWindow(self, ctx):
+        window = ctx.window()
+        return OnsetWindow(
+            _name(ctx.ID()), self.visit(window.timeBound(0)), self.visit(window.timeBound(1)),
+            window.LBRACKET() is not None, window.RBRACKET() is not None,
+        )
 
     def visitDefine(self, ctx):
         return Definition(_name(ctx.ID()), self.visit(ctx.expr()))
+
+    def visitScore(self, ctx):
+        score = BandScore(
+            self.visit(ctx.expr()), tuple(self.visit(band) for band in ctx.band()),
+            _location(ctx.SCORE().symbol),
+        )
+        return Definition(_name(ctx.ID()), score)
+
+    def visitBand(self, ctx):
+        lower = ctx.lowerEdge().signedNumber()
+        upper = ctx.upperEdge().signedNumber()
+        return ScoreBand(
+            self.visit(lower) if lower is not None else None,
+            self.visit(upper) if upper is not None else None,
+            ctx.LBRACKET() is not None, ctx.RBRACKET() is not None,
+            _number(ctx.NUM()), _location(ctx.start),
+        )
+
+    def visitSignedNumber(self, ctx):
+        value = Decimal(ctx.NUM().getText())
+        return value.copy_negate() if ctx.MINUS() is not None else value
 
     def visitExpr(self, ctx):
         if ctx.DEFAULT() is not None:
@@ -85,6 +138,8 @@ class _AstBuilder(ParseTreeVisitor):
     def visitOperand(self, ctx):
         if ctx.aggregate() is not None:
             return self.visit(ctx.aggregate())
+        if ctx.numericReduction() is not None:
+            return self.visit(ctx.numericReduction())
         return _number(ctx.NUM()) if ctx.NUM() is not None else _name(ctx.ID())
 
     def visitMissingTest(self, ctx):
@@ -112,6 +167,11 @@ class _AstBuilder(ParseTreeVisitor):
         if ctx.MINUS() is not None:
             offset = NumberLiteral(offset.value.copy_negate(), offset.location)
         return TimeBound(anchor, offset)
+
+    def visitNumericReduction(self, ctx):
+        return NumericReduction(
+            ctx.start.text, tuple(self.visit(expr) for expr in ctx.expr()), _location(ctx.start)
+        )
 
 
 def parse(text: str) -> tuple[Program | None, list[ParseError]]:

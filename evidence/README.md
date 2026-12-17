@@ -19,12 +19,16 @@ the focused tests kill and what the remaining changes affect.
 The [Stage 1 audit disposition](stage1-audit-disposition.md) records proposed
 corrections, source anchors, and the remaining P10 questions.
 
-## P7 scope: the exact-match claim covers SIRS only
+## P7 scope and demo results
 
 The [synthetic SIRS differential](differential/README.md) exercises the
 pinned score query on generated inputs. The [demo SIRS comparison](differential/README.md#mimic-iv-demo-22-result)
 matched all four components and the total on 140 stays, with zero
 unexplained default-mode mismatches.
+
+The [demo Sepsis-3 comparison](differential/README.md#mimic-iv-demo-22-sepsis-3-result)
+matched presence across all 140 ICU stays and the exact onset time of
+all 62 qualifying rows.
 
 See `decisions/0010-p7-exact-match-covers-sirs-only.md`. Stated here so the limitation sits
 beside the results rather than in the decision log alone.
