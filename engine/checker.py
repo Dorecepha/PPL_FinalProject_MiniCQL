@@ -166,7 +166,7 @@ class _Checker:
 
 
 def check(
-    ast: Program, schema: Mapping[str, Input]
+    ast: Program, schema: Mapping[str, Input], *, boolean_reports: bool = False,
 ) -> tuple[CheckedProgram | None, list[Diagnostic]]:
     """Check a parsed program and return any errors or warnings."""
     checker = _Checker(schema)
@@ -185,6 +185,14 @@ def check(
 
     if any(item.severity == "error" for item in checker.diagnostics):
         return None, checker.diagnostics
+
+    if boolean_reports:
+        invalid_reports = [name for name in ast.reports if checker.types.get(name.text) != _BOOL]
+        if invalid_reports:
+            for name in invalid_reports:
+                checker.error(name.location, "expected a Boolean report")
+            return None, checker.diagnostics
+
     return (
         CheckedProgram(tuple(schema.items()), tuple(checker.ordered), ast.reports),
         checker.diagnostics,

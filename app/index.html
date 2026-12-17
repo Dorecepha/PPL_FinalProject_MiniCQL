@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Definition workbench · MiniCQL</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell bar-content"><strong>MiniCQL</strong><span>Snapshot comparison</span></div>
+  </header>
+  <main class="shell">
+    <header class="intro">
+      <h1>Definition workbench</h1>
+      <p>Compare two rules on six synthetic ICU snapshots.</p>
+    </header>
+    <section aria-labelledby="rules-title">
+      <h2 id="rules-title">Rule definitions</h2>
+      <details class="schema">
+        <summary>Available inputs</summary>
+        <ul>$schema</ul>
+      </details>
+      <form method="post" action="/">
+        <div class="editors">
+          <div class="editor">
+            <label for="a">Rule A</label>
+            <textarea id="a" name="a" maxlength="$limit" spellcheck="false">
+$a_source</textarea>
+            $a_notices
+          </div>
+          <div class="editor">
+            <label for="b">Rule B</label>
+            <textarea id="b" name="b" maxlength="$limit" spellcheck="false">
+$b_source</textarea>
+            $b_notices
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit">Run comparison</button>
+          <a href="/">Reset examples</a>
+        </div>
+      </form>
+    </section>
+    <section class="results" aria-labelledby="results-title">
+      <h2 id="results-title">Comparison results</h2>
+      $results
+    </section>
+  </main>
+</body>
+</html>
