@@ -76,7 +76,7 @@ for (const editor of editors) {
     }
     if (current !== selection) return;
     finishLoading();
-    if (Array.from(source).length > maximum) {
+    if (source.length > maximum) {
       showFileStatus(tooLong, true);
       return;
     }
