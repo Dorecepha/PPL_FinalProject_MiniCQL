@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -99,3 +99,17 @@ def test_earliest_reports_the_primary_key_by_default():
     ))
     result, = engine.evaluate(program, [stay])
     assert result.reports == {"result": ANCHOR}
+
+
+def test_earliest_reports_the_same_instant_in_both_candidate_orders():
+    ast, _ = engine.parse(RULE)
+    program, _ = engine.check(ast, SCHEMA)
+    assert program is not None
+    utc = ANCHOR.replace(tzinfo=timezone.utc)
+    local = utc.astimezone(timezone(7 * HOUR))
+    candidates = (_candidate(utc, utc), _candidate(local, local))
+    results = engine.evaluate(program, [
+        engine.Stay("p", "first", {}, candidates=candidates),
+        engine.Stay("p", "second", {}, candidates=candidates[::-1]),
+    ])
+    assert [result.reports["result"].isoformat() for result in results] == [utc.isoformat()] * 2

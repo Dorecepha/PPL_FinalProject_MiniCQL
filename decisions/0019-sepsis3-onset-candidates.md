@@ -15,6 +15,8 @@ keys after known keys. An optional `at TIME within WINDOW` clause restricts
 candidates using the same interval semantics as scalar aggregates.
 `return TIME` can select a different reported timestamp when it is the
 final ordering key.
+Offset-aware timestamps are reported in UTC, the same time basis used for
+ordering. Naive timestamps retain their supplied time basis.
 The lexer reserves the statement keywords `assume`, `onset`, `earliest`,
 `time`, `when`, `ordered`, `by`, and `return`.
 

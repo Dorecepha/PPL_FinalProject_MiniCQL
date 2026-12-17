@@ -215,7 +215,8 @@ def _evaluate_onsets(
                           for time in times)
             name = onset.name.text
             if name not in best or order < best[name][0]:
-                best[name] = (order, _read_time(candidate, onset.output_time.text))
+                output_index = 0 if onset.output_time.text == onset.order[0].text else -1
+                best[name] = (order, order[output_index][1])
     return {onset.name.text: best.get(onset.name.text, (None, None))[1] for onset in program.onsets}
 
 
