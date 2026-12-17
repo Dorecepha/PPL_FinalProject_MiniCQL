@@ -1,7 +1,7 @@
 """Resolve definitions and check types for Core MiniCQL."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from engine.ast import Aggregate, Assumption, BandScore, Binary, BooleanLiteral, Default, Definition, Expr
@@ -37,6 +37,7 @@ class CheckedProgram:
     reports: tuple[Name, ...]
     assumptions: tuple[Assumption, ...] = ()
     onsets: tuple[Onset, ...] = ()
+    boolean_definitions: tuple[str, ...] = field(default=(), kw_only=True)
 
 
 _BOOL = Input("bool")
@@ -275,6 +276,11 @@ def check(
             return None, checker.diagnostics
 
     return (
-        CheckedProgram(tuple(schema.items()), tuple(checker.ordered), ast.reports, ast.assumptions, ast.onsets),
+        CheckedProgram(
+            tuple(schema.items()), tuple(checker.ordered), ast.reports, ast.assumptions, ast.onsets,
+            boolean_definitions=tuple(
+                item.name.text for item in checker.ordered if checker.types[item.name.text] == _BOOL
+            ),
+        ),
         checker.diagnostics,
     )

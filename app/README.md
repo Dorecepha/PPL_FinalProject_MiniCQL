@@ -1,6 +1,6 @@
 # App
 
-The first workbench slice compares two editable MiniCQL rules on six synthetic
+The workbench compares two editable MiniCQL rules on six synthetic
 ICU snapshots. It opens with the checked-in SIRS and qSOFA consensus rules.
 
 From the repository root, set up the virtual environment and generate the
@@ -36,4 +36,21 @@ admission. Under a stay's evidence, open **Window selections** on either
 rule to inspect its actual bounds, included observations, and extrema.
 **Snapshot** returns to the six scalar stays. Each cohort opens its examples.
 
-Real-data import and the language inspector are later workbench slices.
+Select **Inspect Rule A** or **Inspect Rule B** to see the editor's tokens,
+parse tree, and AST. Lexical and syntax errors appear with source coordinates
+and prevent tree and AST output. Inspection supports any grammatical program.
+Select **Preset checks** to compare the built-in rules with hand-verified
+snapshot and timed outcomes. **Criterion counts** in comparison results
+summarizes each Boolean definition. A stay's evidence shows any declared
+assumptions alongside the evaluated criteria.
+
+To load the optional real cohort, populate the cache with the
+[SIRS demo setup](../data/README.md#sirs-demo-slice), then start the workbench:
+
+```bash
+python -m app.server --mimic-demo
+```
+
+Choose **MIMIC-IV demo** to compare timed SIRS windows across the loaded ICU
+stays. The server reads the local verified cache. Use `--demo-root` and
+`--concept-root` if the cache is stored elsewhere.

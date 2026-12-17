@@ -55,7 +55,10 @@ $b_source</textarea>
         </div>
         <div class="actions">
           <button type="submit">Run comparison</button>
+          <button type="submit" class="secondary" name="inspect" value="a">Inspect Rule A</button>
+          <button type="submit" class="secondary" name="inspect" value="b">Inspect Rule B</button>
           <a href="$cohort_path">Reset examples</a>
+          <a href="/checks">Preset checks</a>
           <p id="run-status" role="status">$run_status</p>
         </div>
       </form>
@@ -66,7 +69,7 @@ $b_source</textarea>
       </details>
     </section>
     <section class="results" aria-labelledby="results-title">
-      <h2 id="results-title"$results_focus>Comparison results</h2>
+      <h2 id="results-title"$results_focus>$results_title</h2>
       $results
     </section>
   </main>

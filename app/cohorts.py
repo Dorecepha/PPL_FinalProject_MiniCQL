@@ -1,6 +1,6 @@
-"""Hand-checkable cohorts for the local workbench."""
+"""Cohorts for the local workbench."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
@@ -14,11 +14,13 @@ class Cohort:
     path: str
     schema: Mapping[str, Input]
     stays: tuple[Stay, ...]
+    timed: bool = False
 
     @property
     def description(self) -> str:
-        kind = "timed " if self is TIMED else ""
-        return f"{len(self.stays)} synthetic {kind}ICU stays"
+        source = "MIMIC-IV demo" if self.path == "/mimic" else "synthetic"
+        kind = "timed " if self.path == "/timed" else ""
+        return f"{len(self.stays)} {source} {kind}ICU stays"
 
 
 _SNAPSHOT_SCHEMA = {
@@ -73,6 +75,11 @@ TIMED = Cohort(
         _timed_stay(4, {}, anchored=False),
         _timed_stay(5, {"hr": ((0, 105),), "wbc": ()}),
     ),
+    timed=True,
 )
 
 COHORTS = {cohort.path: cohort for cohort in (SNAPSHOT, TIMED)}
+
+
+def mimic_cohort(stays: Iterable[Stay]) -> Cohort:
+    return Cohort("MIMIC-IV demo", "/mimic", TIMED.schema, tuple(stays), timed=True)

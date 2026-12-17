@@ -55,6 +55,7 @@ textarea {
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 textarea:focus-visible { outline-offset: -3px; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; }
+.actions .secondary { color: var(--accent); background: transparent; border: 1px solid var(--line); }
 #run-status { font-size: .85rem; }
 button, summary { cursor: pointer; }
 button {
@@ -85,6 +86,9 @@ a { color: var(--accent); font-size: .9rem; }
 .counts dt { color: var(--muted); font-size: .84rem; }
 .counts dd { margin: 1px 0 0; font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .count-note { padding: 0 12px 10px; font-size: .85rem; }
+.criterion-counts { margin: 0 12px 12px; }
+.criterion-counts summary { color: var(--accent); font-weight: 650; }
+.criterion-counts caption { text-align: left; padding-top: 8px; }
 .table-wrap { overflow-x: auto; border-radius: 0 0 9px 9px; }
 table { border-collapse: collapse; width: 100%; text-align: left; }
 th, td { padding: 6px 10px; border-top: 1px solid var(--line); vertical-align: middle; font-size: .875rem; overflow-wrap: anywhere; }
@@ -111,6 +115,9 @@ tbody th { white-space: nowrap; }
 .window-location { display: block; color: var(--muted); font-size: .9em; }
 .window-bounds { margin: 3px 0; }
 .empty { padding: 0 12px 12px; }
+.inspection { margin: 12px; }
+.inspection summary { color: var(--accent); font-weight: 650; }
+.inspection pre { overflow: auto; max-height: 24rem; padding: 10px; background: var(--canvas); }
 
 @media (max-width: 640px) {
   .shell { width: calc(100% - 24px); }

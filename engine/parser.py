@@ -181,4 +181,9 @@ def parse(text: str) -> tuple[Program | None, list[ParseError]]:
     tree, diagnostics = parse_text(text)
     if diagnostics:
         return None, diagnostics
-    return _AstBuilder().visit(tree), []
+    return build_ast(tree), []
+
+
+def build_ast(tree) -> Program:
+    """Convert a parse tree after the caller has checked for parse errors."""
+    return _AstBuilder().visit(tree)

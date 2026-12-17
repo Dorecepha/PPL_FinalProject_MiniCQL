@@ -1,14 +1,17 @@
-"""Compare two MiniCQL Boolean reports on a synthetic cohort."""
+"""Compare two MiniCQL Boolean reports on a shared cohort."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from pprint import pformat
 
 from app.cohorts import Cohort, SNAPSHOT, TIMED
 from engine import check, evaluate, parse
 from engine.checker import CheckedProgram
 from engine.evaluator import Scalar, WindowBoundError, WindowEvidence
+from engine.errors import parse_with_parser
+from engine.parser import build_ast
 from engine.windows import TimedValue
 
 
@@ -30,6 +33,16 @@ class Rule:
     source: str
     report: str | None
     diagnostics: tuple[Notice, ...]
+    assumptions: tuple[tuple[str, Scalar], ...] = ()
+    boolean_definitions: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Inspection:
+    tokens: str
+    tree: str | None = None
+    ast: str | None = None
+    diagnostics: tuple[Notice, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,7 +73,7 @@ class Comparison:
 
 
 def presets(cohort: Cohort = SNAPSHOT) -> tuple[str, str]:
-    if cohort is TIMED:
+    if cohort.timed:
         windowed = (_RULES_DIR / "sirs_windowed.cql").read_text(encoding="utf-8").rstrip()
         _, _, definitions = windowed.partition("\n")
         shorter = (
@@ -76,11 +89,33 @@ def presets(cohort: Cohort = SNAPSHOT) -> tuple[str, str]:
     return sirs, qsofa
 
 
+def inspect_rule(source: str) -> Inspection:
+    """Expose parser artifacts for the submitted rule without evaluating it."""
+    source = source.replace("\r\n", "\n").replace("\r", "\n")
+    if len(source) > MAX_RULE_LENGTH:
+        return Inspection("", diagnostics=(_length_error(),))
+    try:
+        tree, parser, diagnostics = parse_with_parser(source)
+        tokens = "\n".join(
+            f"{token.line}:{token.column} {parser.symbolicNames[token.type]} {token.text!r}"
+            for token in parser.getTokenStream().tokens if token.type > 0
+        )
+        if diagnostics:
+            notices = tuple(Notice(d.phase, "error", d.message, d.line, d.column) for d in diagnostics)
+            return Inspection(tokens, diagnostics=notices)
+        return Inspection(tokens, tree.toStringTree(recog=parser), pformat(build_ast(tree), width=100))
+    except RecursionError:
+        return Inspection("", diagnostics=(Notice("workbench", "error", "This rule is too deeply nested."),))
+
+
+def _length_error() -> Notice:
+    return Notice("workbench", "error", f"Keep each rule within {MAX_RULE_LENGTH:,} characters.")
+
+
 def _compile(source: str, cohort: Cohort) -> tuple[Rule, CheckedProgram | None]:
     source = source.replace("\r\n", "\n").replace("\r", "\n")
     if len(source) > MAX_RULE_LENGTH:
-        notice = Notice("workbench", "error", f"Keep each rule within {MAX_RULE_LENGTH:,} characters.")
-        return Rule(source, None, (notice,)), None
+        return Rule(source, None, (_length_error(),)), None
 
     try:
         ast, errors = parse(source)
@@ -99,7 +134,8 @@ def _compile(source: str, cohort: Cohort) -> tuple[Rule, CheckedProgram | None]:
     if len(program.reports) != 1:
         notice = Notice("workbench", "error", "Each rule must declare exactly one Boolean report.")
         return Rule(source, None, (*notices, notice)), None
-    return Rule(source, program.reports[0].text, notices), program
+    assumptions = tuple((item.name.text, item.value.value) for item in program.assumptions)
+    return Rule(source, program.reports[0].text, notices, assumptions, program.boolean_definitions), program
 
 
 _BUCKETS = {
@@ -117,7 +153,7 @@ def compare(a_source: str, b_source: str, *, cohort: Cohort = SNAPSHOT) -> Compa
     runs = []
     for rule, program in ((a, a_program), (b, b_program)):
         try:
-            runs.append(evaluate(program, cohort.stays, trace_windows=cohort is TIMED))
+            runs.append(evaluate(program, cohort.stays, trace_windows=cohort.timed))
         except WindowBoundError as error:
             notice = Notice("evaluation", "error", str(error), error.location.line, error.location.column)
         except RecursionError:

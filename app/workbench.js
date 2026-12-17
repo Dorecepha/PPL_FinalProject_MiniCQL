@@ -5,8 +5,12 @@ const editors = form.querySelectorAll("textarea");
 const runStatus = document.getElementById("run-status");
 const initialStatus = runStatus.textContent;
 const hasResults = Boolean(document.querySelector(".table-wrap"));
-const runButton = form.querySelector("button[type='submit']");
+const submitButtons = form.querySelectorAll("button[type='submit']");
 const pendingFiles = new Set();
+
+function updateSubmitButtons() {
+  for (const button of submitButtons) button.disabled = pendingFiles.size > 0;
+}
 
 function updateRunStatus() {
   const edited = Array.from(editors).some((editor) => editor.value !== editor.defaultValue);
@@ -33,7 +37,7 @@ for (const editor of editors) {
 
   function finishLoading() {
     pendingFiles.delete(editor);
-    runButton.disabled = pendingFiles.size > 0;
+    updateSubmitButtons();
   }
 
   editor.addEventListener("input", () => {
@@ -63,7 +67,7 @@ for (const editor of editors) {
     }
 
     pendingFiles.add(editor);
-    runButton.disabled = true;
+    updateSubmitButtons();
     showFileStatus("Opening " + file.name + "…");
     let source;
     try {
