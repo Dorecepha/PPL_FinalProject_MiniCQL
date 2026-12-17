@@ -29,11 +29,16 @@ The baseline used the tests at `364b6c2` with the same mutation configuration.
 | --- | ---: | ---: | ---: |
 | Baseline | 93 | 87 | 6 |
 | With the repeated-local-hour regression | 93 | 88 | 5 |
+| Integrated workbench and Sepsis-3 branches | 99 | 94 | 5 |
 
 The added test uses a zero-width closed interval at the **second** instance
 of a repeated wall-clock time. Only that instance is selected. The test
 killed `engine.windows.x__comparison_time__mutmut_5`, which skips
 normalizing offset-aware timestamps.
+
+The integrated run used the same focused suites in WSL. The updated window
+module includes the timed workbench's point selection API. All five survivors
+were the same mutations as in the preceding run.
 
 | Remaining mutants | Change |
 | --- | --- |

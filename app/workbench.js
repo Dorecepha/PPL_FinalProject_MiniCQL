@@ -5,6 +5,8 @@ const editors = form.querySelectorAll("textarea");
 const runStatus = document.getElementById("run-status");
 const initialStatus = runStatus.textContent;
 const hasResults = Boolean(document.querySelector(".table-wrap"));
+const inspection = document.querySelector("[data-inspected-rule]");
+const inspectedEditor = inspection && document.getElementById(inspection.dataset.inspectedRule);
 const submitButtons = form.querySelectorAll("button[type='submit']");
 const pendingFiles = new Set();
 
@@ -14,9 +16,13 @@ function updateSubmitButtons() {
 
 function updateRunStatus() {
   const edited = Array.from(editors).some((editor) => editor.value !== editor.defaultValue);
-  runStatus.textContent = edited
-    ? (hasResults ? "Rule edits pending · Showing previous run" : "Rule edits pending")
-    : initialStatus;
+  if (edited && hasResults) {
+    runStatus.textContent = "Rule edits pending · Showing previous run";
+  } else if (inspectedEditor && inspectedEditor.value !== inspectedEditor.defaultValue) {
+    runStatus.textContent = "Rule edits pending · Showing previous inspection";
+  } else {
+    runStatus.textContent = edited ? "Rule edits pending" : initialStatus;
+  }
 }
 
 form.addEventListener("input", updateRunStatus);

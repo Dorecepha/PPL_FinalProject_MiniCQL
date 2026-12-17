@@ -161,6 +161,10 @@ def read_sirs_stays(conn: DuckDBPyConnection) -> list[Stay]:
             if time is not None and value is not None:
                 labs[subject][name].append((time, Decimal(str(value))))
 
+    for series in (*vitals.values(), *labs.values()):
+        for points in series.values():
+            points.sort(key=lambda point: point[0])
+
     return [
         Stay(str(subject), str(stay), {}, series={**vitals[stay], **labs[subject]},
              anchors={"icu_admission": time} if time is not None else {})

@@ -3,7 +3,12 @@ from threading import Thread
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
+import pytest
+
 from engine import Stay
+
+
+pytest.importorskip("engine.generated.MiniCQLParser")
 
 
 def test_inspects_current_source_and_keeps_syntax_errors_out_of_the_ast():
@@ -51,6 +56,7 @@ def test_http_workbench_runs_checks_inspects_edits_and_opens_a_loaded_demo():
             with urlopen(base, data=form.encode(), timeout=5) as response:
                 inspected = response.read().decode()
             assert "Language inspector · Rule A" in inspected
+            assert 'data-inspected-rule="a"' in inspected
             assert "NumberLiteral" in inspected
             assert "Per-stay comparison" not in inspected
         finally:

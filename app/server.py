@@ -251,6 +251,7 @@ def render(
         a_notices=_notices(result.a, "a"), b_notices=_notices(result.b, "b"),
         run_errors=run_errors, run_status="Comparison complete" if result.rows else "",
         results_focus=' tabindex="-1" data-run-target' if submitted and not run_errors else "",
+        inspection_attrs=f' data-inspected-rule="{side}"' if inspection is not None else "",
         results=output, results_title=title, schema=schema, limit=MAX_RULE_LENGTH,
         cohort_path=result.cohort.path, cohort_description=escape(result.cohort.description),
         cohort_links="".join(

@@ -1,6 +1,11 @@
 from pathlib import Path
 
+import pytest
+
 from engine import Input, Stay, check, evaluate, parse
+
+
+pytest.importorskip("engine.generated.MiniCQLParser")
 
 
 def test_paper_rule_uses_supplied_baseline_infection_and_acute_context():

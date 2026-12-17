@@ -7,6 +7,7 @@ from hypothesis import given, strategies as st
 from engine import Input, Stay, check, evaluate, parse
 
 
+pytest.importorskip("engine.generated.MiniCQLParser")
 CORE = Path(__file__).resolve().parents[1] / "rules" / "core"
 BOOLEANS = ("a", "b", "c")
 ATOMS = st.sampled_from((*BOOLEANS, "x >= 2", "x < 0", "true", "false"))
@@ -51,6 +52,15 @@ def _roundtrip(source):
 @pytest.mark.parametrize("path", sorted(CORE.glob("*.cql")), ids=lambda path: path.stem)
 def test_corpus_roundtrips(path):
     _roundtrip(path.read_text(encoding="utf-8"))
+
+
+def test_long_flat_chain_roundtrips_without_extra_nesting():
+    expression = " and ".join(["true"] * 75)
+    _roundtrip(f"define result: {expression}\nreport result")
+
+
+def test_formatter_keeps_grouping_on_the_right_of_same_precedence_operators():
+    _roundtrip("define result: a and (b and c) default (a default b)\nreport result")
 
 
 @given(

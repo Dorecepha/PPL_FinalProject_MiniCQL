@@ -56,7 +56,8 @@ def test_read_sirs_stays_keeps_stay_vitals_and_subject_labs_separate(connection)
         create table mimiciv_derived.vitalsign (
           stay_id int, charttime timestamp, temperature double, heart_rate double, resp_rate double
         );
-        insert into mimiciv_derived.vitalsign values (10, '2150-01-01', 37.2, 104, null);
+        insert into mimiciv_derived.vitalsign values
+          (10, '2150-01-02', 39.0, null, null), (10, '2150-01-01', 37.2, 104, null);
         create table mimiciv_derived.bg (subject_id int, charttime timestamp, pco2 double, specimen varchar);
         insert into mimiciv_derived.bg values
           (1, '2150-01-01', 30, 'ART.'), (1, '2150-01-01', 25, 'VEN.');
@@ -73,7 +74,8 @@ def test_read_sirs_stays_keeps_stay_vitals_and_subject_labs_separate(connection)
     assert [stay.stay for stay in (first, second, empty)] == ["10", "11", "12"]
     time = datetime(2150, 1, 1)
     assert first.series == {
-        "temp": [(time, Decimal("37.2"))], "hr": [(time, Decimal("104"))],
+        "temp": [(time, Decimal("37.2")), (datetime(2150, 1, 2), Decimal("39"))],
+        "hr": [(time, Decimal("104"))],
         "paco2": [(time, Decimal("30"))], "wbc": [(time, Decimal("8"))],
         "bands": [(time, Decimal("12"))],
     }
