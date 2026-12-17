@@ -24,7 +24,10 @@
           <div class="editor">
             <div class="editor-header">
               <label for="a">Rule A</label>
-              <button type="button" class="open-file" aria-label="Open file for Rule A" aria-describedby="a-file-status" hidden>Open file</button>
+              <div class="file-actions">
+                <button type="button" class="open-file" aria-label="Open file for Rule A" aria-describedby="a-file-status" hidden>Open file</button>
+                <button type="button" class="download-rule" aria-label="Download rule for Rule A" hidden>Download rule</button>
+              </div>
               <input id="a-file" type="file" accept=".cql" hidden>
             </div>
             <p id="a-file-status" class="file-status" role="status"></p>
@@ -35,7 +38,10 @@ $a_source</textarea>
           <div class="editor">
             <div class="editor-header">
               <label for="b">Rule B</label>
-              <button type="button" class="open-file" aria-label="Open file for Rule B" aria-describedby="b-file-status" hidden>Open file</button>
+              <div class="file-actions">
+                <button type="button" class="open-file" aria-label="Open file for Rule B" aria-describedby="b-file-status" hidden>Open file</button>
+                <button type="button" class="download-rule" aria-label="Download rule for Rule B" hidden>Download rule</button>
+              </div>
               <input id="b-file" type="file" accept=".cql" hidden>
             </div>
             <p id="b-file-status" class="file-status" role="status"></p>

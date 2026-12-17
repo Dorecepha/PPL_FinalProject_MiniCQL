@@ -32,7 +32,8 @@ code { overflow-wrap: anywhere; }
 .editor { overflow: hidden; }
 .editor-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px 4px 12px; border-bottom: 1px solid var(--line); min-height: 42px; }
 .editor label { font-weight: 650; }
-.open-file { background: transparent; color: var(--accent); padding: 5px 8px; font-size: .875rem; text-decoration: underline; text-underline-offset: 2px; }
+.file-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; }
+.file-actions button { background: transparent; color: var(--accent); padding: 5px 8px; font-size: .875rem; text-decoration: underline; text-underline-offset: 2px; }
 .file-status { overflow-wrap: anywhere; font-size: .85rem; }
 .file-status:not(:empty) { padding: 5px 12px; border-bottom: 1px solid var(--line); }
 textarea {

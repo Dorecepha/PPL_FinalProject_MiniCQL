@@ -14,9 +14,11 @@ Open [the workbench](http://127.0.0.1:8000/). Use `--port` to change the port.
 Use **Open file** beside either rule to load a UTF-8 MiniCQL `.cql` file into
 that editor. The file opens in the browser. Review or edit its text before
 selecting **Run comparison**. The filename is shown until the next page load.
-Each rule must declare a
-single Boolean report over the scalar variables listed under **Available
-inputs**. Select **View** on a stay to see its snapshot values with units
+Select **Download rule** to save the current editor text as a UTF-8 `rule-a.cql`
+or `rule-b.cql` file, including edits from before the next run.
+
+Each rule must declare a single Boolean report over the scalar variables listed
+under **Available inputs**. Select **View** on a stay to see its values with units
 and the evaluated criteria for both rules. A stay belongs to **Unknown**
 when either report is unknown, including when the other rule flags.
 The table shows both rule outcomes alongside that category.

@@ -21,7 +21,9 @@ window.addEventListener("pageshow", updateRunStatus);
 for (const editor of editors) {
   const chooser = document.getElementById(editor.id + "-file");
   const feedback = document.getElementById(editor.id + "-file-status");
-  const open = editor.closest(".editor").querySelector(".open-file");
+  const panel = editor.closest(".editor");
+  const open = panel.querySelector(".open-file");
+  const download = panel.querySelector(".download-rule");
   let selection = 0;
 
   function showFileStatus(message, isError = false) {
@@ -87,6 +89,19 @@ for (const editor of editors) {
 
   open.addEventListener("click", () => chooser.click());
   open.hidden = false;
+
+  download.addEventListener("click", () => {
+    const source = new Blob([editor.value], {type: "text/plain;charset=utf-8"});
+    const url = URL.createObjectURL(source);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "rule-" + editor.id + ".cql";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  download.hidden = false;
 }
 
 for (const button of document.querySelectorAll(".evidence-toggle")) {
