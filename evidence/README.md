@@ -16,7 +16,7 @@ counterexamples for missingness and Boolean defaults. Run the scalar checks with
 The [Stage 1 audit disposition](stage1-audit-disposition.md) records proposed
 corrections, source anchors, and the remaining P10 questions.
 
-## P7 scope: the exact-match claim covers SIRS only
+## P7 scope and demo results
 
 The [synthetic SIRS differential](differential/README.md) exercises the
 pinned score query on generated inputs. The [demo SIRS comparison](differential/README.md#mimic-iv-demo-22-result)

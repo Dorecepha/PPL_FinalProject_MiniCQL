@@ -84,7 +84,7 @@ infection episodes.
 7 synthetic stays matched Sepsis-3 row presence and onset (4 rows).
 ```
 
-The cases cover prior-hour contributions, separate component peaks,
+The cases cover prior-hour contributions, peaks across all six components,
 window boundaries, and absent reference rows. MiniCQL retains one result
 per supplied stay. The comparison projects rows with known onset.
 [Pinned SOFA SQL](https://github.com/MIT-LCP/mimic-code/blob/e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2/mimic-iv/concepts/score/sofa.sql) ·

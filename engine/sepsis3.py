@@ -20,6 +20,7 @@ _SNAPSHOT_INPUTS = (
 )
 _RULES = Path(__file__).resolve().parents[1] / "rules" / "core"
 _HOUR = timedelta(hours=1)
+_ROLLING_HOURS = 24
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,9 +79,17 @@ def score_sofa_hours(patient: str, stay: str, hours: Iterable[SofaHour]) -> list
         "sofa_rolling_mimic.cql",
         (("sofa_time", Input("time")), *((name, Input("series")) for name in COMPONENTS)),
     )
-    results = evaluate(rolling, [
-        Stay(patient, stay, {}, series=series, anchors={"sofa_time": hour.end}) for hour in ordered
-    ], "mimic")
+    # The validated grid gives the fixed rolling rule exactly this many possible labels.
+    contexts = (
+        Stay(
+            patient, stay, {},
+            series={name: values[max(0, stop - _ROLLING_HOURS):stop]
+                    for name, values in series.items()},
+            anchors={"sofa_time": hour.end},
+        )
+        for stop, hour in enumerate(ordered, 1)
+    )
+    results = evaluate(rolling, contexts, "mimic")
     return [
         SofaScore(hour.end, {name: cast(Number, result.reports[f"{name}_24h"]) for name in COMPONENTS},
                   cast(Number, result.reports["sofa_24h"]))

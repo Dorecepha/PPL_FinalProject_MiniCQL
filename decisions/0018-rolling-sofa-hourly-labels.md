@@ -19,6 +19,8 @@ On a consecutive hourly grid this interval selects the same rows as the
 reference frame of the current row and 23 preceding rows. The caller
 supplies any pre-admission history present in the reference grid. The
 rule evaluates the available rows at the start of the supplied series.
+The scorer supplies up to 24 rows per label to the checked rule after
+validating the consecutive grid. The rule still applies its time bounds.
 [Pinned SOFA SQL](https://github.com/MIT-LCP/mimic-code/blob/e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2/mimic-iv/concepts/score/sofa.sql)
 
 ## Alternatives considered

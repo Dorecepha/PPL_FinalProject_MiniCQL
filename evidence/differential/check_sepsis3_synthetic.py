@@ -29,7 +29,7 @@ def _fixture():
         {24: {"platelets": 19}},
         {0: {"map_min": 69}, 1: {"bilirubin": Decimal("1.2")}},
         {-24: {"platelets": 19}},
-        {0: {"platelets": 19}},
+        {-1: {"pf_supported": 80}, 0: {"gcs": 8, "platelets": 19}, 1: {"urine_output": 180}},
     )
     suspicion_hours = ((48,), (0,), (0, 20), (0,), (0,), (0,), ())
     return [
