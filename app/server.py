@@ -1,14 +1,17 @@
-"""Serve the local MiniCQL snapshot workbench with the Python standard library."""
+"""Serve the local MiniCQL workbench with the Python standard library."""
 
 import argparse
+from datetime import datetime
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from string import Template
 from urllib.parse import parse_qs
 
-from app.workbench import MAX_RULE_LENGTH, SCHEMA, Comparison, Rule, compare, presets
-from engine.evaluator import Scalar
+from app.cohorts import COHORTS, TIMED, Cohort
+from app.workbench import MAX_RULE_LENGTH, Comparison, ComparisonRow, Rule, compare, presets
+from engine.evaluator import Scalar, WindowEvidence
+from engine.windows import TimedValue
 
 
 _ASSETS = Path(__file__).resolve().parent
@@ -64,11 +67,73 @@ def _outcome(value: Scalar) -> str:
     return f'<span class="flag {_value(value).lower()}">{label}</span>'
 
 
-def _input_value(name: str, value: Scalar) -> str:
+def _input_value(name: str, value: Scalar, cohort: Cohort) -> str:
     if value is None:
         return '<span class="missing">Missing</span>'
-    unit = SCHEMA[name].unit
+    unit = cohort.schema[name].unit
     return escape(f"{_value(value)} {unit}" if unit else _value(value))
+
+
+def _timestamp(value: datetime) -> str:
+    text = value.strftime("%Y-%m-%d %H:%M UTC")
+    return f'<time datetime="{value.isoformat()}">{text}</time>'
+
+
+def _observations(name: str, points: tuple[TimedValue, ...], cohort: Cohort) -> str:
+    if not points:
+        return "No observations"
+    items = "".join(
+        f"<li>{_timestamp(time)} · {_input_value(name, value, cohort)}</li>"
+        for time, value in points
+    )
+    return f'<ul class="observations">{items}</ul>'
+
+
+def _stay_inputs(row: ComparisonRow, cohort: Cohort) -> str:
+    if cohort is not TIMED:
+        inputs = "".join(
+            f"<div><dt><code>{escape(name)}</code></dt><dd>{_input_value(name, value, cohort)}</dd></div>"
+            for name, value in row.inputs.items()
+        )
+        return f"<div><strong>Snapshot inputs</strong><dl>{inputs}</dl></div>"
+
+    inputs = []
+    for name, spec in cohort.schema.items():
+        if spec.kind == "time":
+            value = _timestamp(row.anchors[name]) if name in row.anchors else '<span class="missing">Missing</span>'
+        else:
+            value = _observations(name, row.series.get(name, ()), cohort)
+        inputs.append(f"<div><dt><code>{escape(name)}</code></dt><dd>{value}</dd></div>")
+    return f'<div class="timed-inputs"><strong>Timed inputs</strong><dl>{"".join(inputs)}</dl></div>'
+
+
+def _windows(windows: tuple[WindowEvidence, ...], cohort: Cohort) -> str:
+    if not windows:
+        return ""
+    items = []
+    for evidence in windows:
+        expr, window = evidence.aggregate, evidence.window
+        series = expr.series.text
+        value = _value(evidence.value) if evidence.value is None else _input_value(series, evidence.value, cohort)
+        if evidence.points is None or window.start is None or window.end is None:
+            selection = "<p>Window unknown</p>"
+        else:
+            left = "[" if window.include_start else "("
+            right = "]" if window.include_end else ")"
+            selection = (
+                f'<p class="window-bounds">{left}{_timestamp(window.start)}, {_timestamp(window.end)}{right}</p>'
+                f"{_observations(series, evidence.points, cohort)}"
+            )
+        items.append(
+            f'<li><strong><code>{expr.operator} {escape(series)}</code> → {value}</strong>'
+            f'<span class="window-location">Line {expr.location.line}, column {expr.location.column}</span>'
+            f"{selection}</li>"
+        )
+    return (
+        '<details class="window-evidence"><summary>Window selections</summary>'
+        '<p>Brackets include an endpoint. Parentheses exclude it.</p>'
+        f'<ol>{"".join(items)}</ol></details>'
+    )
 
 
 def _results(result: Comparison) -> str:
@@ -80,17 +145,15 @@ def _results(result: Comparison) -> str:
     rows = []
     for row in result.rows:
         stay = escape(row.stay)
-        inputs = "".join(
-            f"<div><dt><code>{escape(name)}</code></dt><dd>{_input_value(name, value)}</dd></div>"
-            for name, value in row.inputs.items()
-        )
         details = []
-        for side, entries in (("A", row.a_details), ("B", row.b_details)):
+        for side, entries, windows in (("A", row.a_details, row.a_windows), ("B", row.b_details, row.b_windows)):
             terms = "".join(
                 f"<div><dt><code>{escape(name)}</code></dt><dd>{_value(value)}</dd></div>"
                 for name, value in entries.items()
             )
-            details.append(f"<div><strong>Rule {side} criteria</strong><dl>{terms}</dl></div>")
+            details.append(
+                f"<div><strong>Rule {side} criteria</strong><dl>{terms}</dl>{_windows(windows, result.cohort)}</div>"
+            )
         rows.append(
             f'<tr id="{stay}"><th scope="row"><code>{stay}</code></th>'
             f'<td>{_outcome(row.a)}</td><td>{_outcome(row.b)}</td>'
@@ -99,7 +162,7 @@ def _results(result: Comparison) -> str:
             f'aria-controls="evidence-{stay}" aria-label="Hide evidence for {stay}" hidden>Hide</button></td></tr>'
             f'<tr id="evidence-{stay}" class="evidence-row">'
             f'<td colspan="5"><div class="detail-grid" role="group" aria-label="Evidence for {stay}">'
-            f'<div><strong>Snapshot inputs</strong><dl>{inputs}</dl></div>'
+            f'{_stay_inputs(row, result.cohort)}'
             f'{"".join(details)}</div></td></tr>'
         )
     return (
@@ -115,9 +178,12 @@ def _results(result: Comparison) -> str:
 
 def render(result: Comparison, *, submitted: bool = False) -> str:
     template = Template((_ASSETS / "index.html").read_text(encoding="utf-8"))
+    input_kind = {"time": " · timestamp", "series": " · timed series"}
     schema = "".join(
-        f'<li><code>{name}</code>{f" · {spec.unit}" if spec.unit else ""}</li>'
-        for name, spec in SCHEMA.items()
+        f'<li><code>{escape(name)}</code>'
+        f'{input_kind.get(spec.kind, "")}'
+        f'{f" · {escape(spec.unit)}" if spec.unit else ""}</li>'
+        for name, spec in result.cohort.schema.items()
     )
     run_errors = _run_errors(result)
     return template.substitute(
@@ -128,6 +194,11 @@ def render(result: Comparison, *, submitted: bool = False) -> str:
         run_errors=run_errors, run_status="Comparison complete" if result.rows else "",
         results_focus=' tabindex="-1" data-run-target' if submitted and result.rows else "",
         results=_results(result), schema=schema, limit=MAX_RULE_LENGTH,
+        cohort_path=result.cohort.path, cohort_description=result.cohort.description,
+        cohort_links="".join(
+            f'<a href="{cohort.path}"{" aria-current=page" if cohort is result.cohort else ""}>{cohort.name}</a>'
+            for cohort in COHORTS.values()
+        ),
     )
 
 
@@ -149,8 +220,9 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = self.path.partition("?")[0]
-        if path == "/":
-            self._send("text/html", render(compare(*presets())))
+        cohort = COHORTS.get(path)
+        if cohort is not None:
+            self._send("text/html", render(compare(*presets(cohort), cohort=cohort)))
         elif path == "/style.css":
             self._send("text/css", (_ASSETS / "style.css").read_text(encoding="utf-8"))
         elif path == "/workbench.js":
@@ -159,7 +231,8 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self) -> None:
-        if self.path.partition("?")[0] != "/":
+        cohort = COHORTS.get(self.path.partition("?")[0])
+        if cohort is None:
             self.send_error(404)
             return
         if self.headers.get_content_type() != "application/x-www-form-urlencoded":
@@ -181,7 +254,7 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         except ValueError:
             self.send_error(400, "Supply both rule sources")
             return
-        self._send("text/html", render(compare(a, b), submitted=True))
+        self._send("text/html", render(compare(a, b, cohort=cohort), submitted=True))
 
 
 def create_server(port: int) -> ThreadingHTTPServer:

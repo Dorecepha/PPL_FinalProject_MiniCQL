@@ -10,16 +10,19 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="shell bar-content"><strong>MiniCQL</strong></div>
+    <div class="shell bar-content">
+      <strong>MiniCQL</strong>
+      <nav class="cohort-nav" aria-label="Cohort">$cohort_links</nav>
+    </div>
   </header>
   <main class="shell">
     <header class="intro">
       <h1>Definition workbench</h1>
-      <p>6 synthetic ICU stays</p>
+      <p>$cohort_description</p>
     </header>
     <section aria-labelledby="rules-title">
       <h2 id="rules-title" class="visually-hidden">Rule definitions</h2>
-      <form id="rule-form" method="post" action="/">
+      <form id="rule-form" method="post" action="$cohort_path">
         <div class="editors">
           <div class="editor">
             <div class="editor-header">
@@ -52,7 +55,7 @@ $b_source</textarea>
         </div>
         <div class="actions">
           <button type="submit">Run comparison</button>
-          <a href="/">Reset examples</a>
+          <a href="$cohort_path">Reset examples</a>
           <p id="run-status" role="status">$run_status</p>
         </div>
       </form>

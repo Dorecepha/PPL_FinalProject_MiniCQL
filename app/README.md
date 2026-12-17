@@ -17,8 +17,9 @@ selecting **Run comparison**. The filename is shown until the next page load.
 Select **Download rule** to save the current editor text as a UTF-8 `rule-a.cql`
 or `rule-b.cql` file, including edits from before the next run.
 
-Each rule must declare a single Boolean report over the scalar variables listed
-under **Available inputs**. Select **View** on a stay to see its values with units
+Each rule must declare a single Boolean report over the cohort's **Available
+inputs**. Snapshot inputs are scalar values. Timed inputs are series and the
+admission anchor. Select **View** on a stay to see its values with units
 and the evaluated criteria for both rules. A stay belongs to **Unknown**
 when either report is unknown, including when the other rule flags.
 The table shows both rule outcomes alongside that category.
@@ -28,6 +29,11 @@ rerun the comparison. If a run fails, use the links in the error summary
 to jump to the affected editor. Rule diagnostics use one-based lines and
 zero-based columns.
 
-The prototype runs locally in default mode and uses synthetic snapshots.
-Timed cohorts, real-data import, and the language inspector are later
-workbench slices.
+The workbench runs locally in default mode. Choose **Timed** in the header
+for five synthetic stays with admission anchors and timestamped observations.
+The example rules compare SIRS windows ending 24 and 12 hours after
+admission. Under a stay's evidence, open **Window selections** on either
+rule to inspect its actual bounds, included observations, and extrema.
+**Snapshot** returns to the six scalar stays. Each cohort opens its examples.
+
+Real-data import and the language inspector are later workbench slices.

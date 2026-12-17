@@ -31,6 +31,11 @@ class TimeWindow:
 
     def select(self, series: Iterable[TimedValue]) -> Selection:
         """Return selected values. None represents an unknown selection."""
+        points = self.select_points(series)
+        return None if points is None else tuple(value for _, value in points)
+
+    def select_points(self, series: Iterable[TimedValue]) -> tuple[TimedValue, ...] | None:
+        """Return the selected timestamps and values in input order."""
         if self.start is None or self.end is None:
             return None
         start = _comparison_time(self.start)
@@ -38,13 +43,13 @@ class TimeWindow:
         if start > end:
             return None
 
-        selected: list[Number] = []
+        selected: list[TimedValue] = []
         for timestamp, value in series:
             time = _comparison_time(timestamp)
             after_start = time >= start if self.include_start else time > start
             before_end = time <= end if self.include_end else time < end
             if after_start and before_end:
-                selected.append(value)
+                selected.append((timestamp, value))
         return tuple(selected)
 
 

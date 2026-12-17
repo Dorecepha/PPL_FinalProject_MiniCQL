@@ -14,7 +14,10 @@
 body { margin: 0; }
 .shell { width: min(1050px, calc(100% - 40px)); margin-inline: auto; }
 .topbar { background: #fff; color: var(--accent); border-bottom: 1px solid var(--line); }
-.bar-content { min-height: 56px; display: flex; align-items: center; font-size: 1.15rem; letter-spacing: -.035em; }
+.bar-content { min-height: 56px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 1.15rem; letter-spacing: -.035em; }
+.cohort-nav { display: flex; align-items: center; gap: 4px; letter-spacing: normal; }
+.cohort-nav a { padding: 7px 9px; border-radius: 5px; text-underline-offset: 3px; }
+.cohort-nav [aria-current] { background: #dcefe7; font-weight: 650; }
 main { padding: 26px 0 44px; }
 .intro { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; padding-bottom: 16px; }
 h1 { margin: 0; font-size: clamp(1.5rem, 3.6vw, 2rem); letter-spacing: -.045em; }
@@ -97,6 +100,16 @@ tbody th { white-space: nowrap; }
 .detail-grid dl { margin: 6px 0 0; }
 .detail-grid dl div { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; padding: 3px 0; }
 .detail-grid dd { margin: 0; text-align: right; }
+.timed-inputs dl div { display: block; padding-bottom: 6px; }
+.timed-inputs dd { text-align: left; }
+.observations, .window-evidence ol { list-style: none; padding: 0; margin: 2px 0; }
+.observations li { margin-top: 3px; }
+.window-evidence { margin-top: 10px; }
+.window-evidence summary { color: var(--accent); font-weight: 650; }
+.window-evidence ol { margin-top: 8px; }
+.window-evidence ol > li { border-top: 1px solid var(--line); padding: 6px 0; }
+.window-location { display: block; color: var(--muted); font-size: .9em; }
+.window-bounds { margin: 3px 0; }
 .empty { padding: 0 12px 12px; }
 
 @media (max-width: 640px) {
@@ -107,7 +120,7 @@ tbody th { white-space: nowrap; }
 }
 
 @media (pointer: coarse) {
-  button, summary, .actions a { min-height: 44px; }
-  .actions a { display: inline-flex; align-items: center; }
+  button, summary, .actions a, .cohort-nav a { min-height: 44px; }
+  .actions a, .cohort-nav a { display: inline-flex; align-items: center; }
   textarea { font-size: 1rem; }
 }

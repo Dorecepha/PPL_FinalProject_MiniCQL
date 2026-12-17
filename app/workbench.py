@@ -1,35 +1,19 @@
-"""Compare two MiniCQL Boolean reports on a small synthetic snapshot cohort."""
+"""Compare two MiniCQL Boolean reports on a synthetic cohort."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
-from engine import Input, Stay, check, evaluate, parse
+from app.cohorts import Cohort, SNAPSHOT, TIMED
+from engine import check, evaluate, parse
 from engine.checker import CheckedProgram
-from engine.evaluator import Scalar
+from engine.evaluator import Scalar, WindowBoundError, WindowEvidence
+from engine.windows import TimedValue
 
 
 _RULES_DIR = Path(__file__).resolve().parents[1] / "rules" / "core"
-SCHEMA = {
-    "temp": Input("num", "°C"), "hr": Input("num", "beats/min"),
-    "resp": Input("num", "breaths/min"), "paco2": Input("num", "mmHg"),
-    "wbc": Input("num", "10³/µL"), "bands": Input("num", "%"),
-    "sbp": Input("num", "mmHg"), "gcs": Input("num"),
-}
 MAX_RULE_LENGTH = 4_000
-
-_FIXTURE_VALUES = (
-    (39, 105, 24, 40, 8, 2, 95, 15),
-    (39, 105, 18, 40, 8, 2, 110, 15),
-    (37, 85, 22, 40, 8, 2, 95, 15),
-    (37, 85, 18, 40, 8, 2, 110, 15),
-    (37, 85, 24, 40, None, 2, 95, 15),
-    (None, None, None, None, None, None, None, None),
-)
-_COHORT = tuple(
-    Stay(f"patient-{index:02}", f"stay-{index:02}", dict(zip(SCHEMA, values, strict=True)))
-    for index, values in enumerate(_FIXTURE_VALUES, 1)
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,6 +40,10 @@ class ComparisonRow:
     b: Scalar
     a_details: Mapping[str, Scalar]
     b_details: Mapping[str, Scalar]
+    anchors: Mapping[str, datetime]
+    series: Mapping[str, tuple[TimedValue, ...]]
+    a_windows: tuple[WindowEvidence, ...]
+    b_windows: tuple[WindowEvidence, ...]
 
     @property
     def category(self) -> str:
@@ -68,9 +56,19 @@ class Comparison:
     b: Rule
     counts: dict[str, int]
     rows: tuple[ComparisonRow, ...]
+    cohort: Cohort = SNAPSHOT
 
 
-def presets() -> tuple[str, str]:
+def presets(cohort: Cohort = SNAPSHOT) -> tuple[str, str]:
+    if cohort is TIMED:
+        windowed = (_RULES_DIR / "sirs_windowed.cql").read_text(encoding="utf-8").rstrip()
+        _, _, definitions = windowed.partition("\n")
+        shorter = (
+            definitions.replace("+ 24 hours]", "+ 12 hours]")
+            .replace("define SIRS:", "define SIRS_12h:")
+            .replace("report SIRS", "report SIRS_12h")
+        )
+        return windowed, "// Comparison preset with 12 hours after ICU admission.\n" + shorter
     sirs, qsofa = (
         (_RULES_DIR / name).read_text(encoding="utf-8").rstrip()
         for name in ("sirs.cql", "qsofa_consensus.cql")
@@ -78,7 +76,7 @@ def presets() -> tuple[str, str]:
     return sirs, qsofa
 
 
-def _compile(source: str) -> tuple[Rule, CheckedProgram | None]:
+def _compile(source: str, cohort: Cohort) -> tuple[Rule, CheckedProgram | None]:
     source = source.replace("\r\n", "\n").replace("\r", "\n")
     if len(source) > MAX_RULE_LENGTH:
         notice = Notice("workbench", "error", f"Keep each rule within {MAX_RULE_LENGTH:,} characters.")
@@ -90,7 +88,7 @@ def _compile(source: str) -> tuple[Rule, CheckedProgram | None]:
             notices = tuple(Notice(d.phase, "error", d.message, d.line, d.column) for d in errors)
             return Rule(source, None, notices), None
 
-        program, diagnostics = check(ast, SCHEMA, boolean_reports=True)
+        program, diagnostics = check(ast, cohort.schema, boolean_reports=True)
         notices = tuple(Notice(d.phase, d.severity, d.message, d.line, d.column) for d in diagnostics)
     except RecursionError:
         notice = Notice("workbench", "error", "This rule is too deeply nested.")
@@ -110,29 +108,35 @@ _BUCKETS = {
 }
 
 
-def compare(a_source: str, b_source: str) -> Comparison:
-    a, a_program = _compile(a_source)
-    b, b_program = _compile(b_source)
+def compare(a_source: str, b_source: str, *, cohort: Cohort = SNAPSHOT) -> Comparison:
+    a, a_program = _compile(a_source, cohort)
+    b, b_program = _compile(b_source, cohort)
     if a_program is None or b_program is None:
-        return Comparison(a, b, {}, ())
+        return Comparison(a, b, {}, (), cohort)
 
     runs = []
     for rule, program in ((a, a_program), (b, b_program)):
         try:
-            runs.append(evaluate(program, _COHORT))
+            runs.append(evaluate(program, cohort.stays, trace_windows=cohort is TIMED))
+        except WindowBoundError as error:
+            notice = Notice("evaluation", "error", str(error), error.location.line, error.location.column)
         except RecursionError:
             notice = Notice("workbench", "error", "This rule is too deeply nested to evaluate.")
-            failed = Rule(rule.source, rule.report, (*rule.diagnostics, notice))
-            return Comparison(failed, b, {}, ()) if rule is a else Comparison(a, failed, {}, ())
+        else:
+            continue
+        failed = Rule(rule.source, rule.report, (*rule.diagnostics, notice))
+        return Comparison(failed, b, {}, (), cohort) if rule is a else Comparison(a, failed, {}, (), cohort)
 
     counts = dict.fromkeys((*_BUCKETS.values(), "Unknown"), 0)
     rows = []
-    for stay, a_result, b_result in zip(_COHORT, *runs, strict=True):
+    for stay, a_result, b_result in zip(cohort.stays, *runs, strict=True):
         a_flag, = a_result.reports.values()
         b_flag, = b_result.reports.values()
         row = ComparisonRow(
             stay.stay, dict(stay.values), a_flag, b_flag, a_result.sub_rules, b_result.sub_rules,
+            dict(stay.anchors), {name: tuple(points) for name, points in stay.series.items()},
+            a_result.windows, b_result.windows,
         )
         counts[row.category] += 1
         rows.append(row)
-    return Comparison(a, b, counts, tuple(rows))
+    return Comparison(a, b, counts, tuple(rows), cohort)
