@@ -13,6 +13,9 @@ connectives, numeric comparisons, arbitrary threshold cardinality, and
 counterexamples for missingness and Boolean defaults. Run the scalar checks with
 `python -m pytest tests/test_p1_kleene.py tests/test_core_logic.py tests/test_refinement.py`.
 
+The [scalar and window mutation run](mutation/README.md) records which mutations
+the focused tests kill and what the remaining changes affect.
+
 The [Stage 1 audit disposition](stage1-audit-disposition.md) records proposed
 corrections, source anchors, and the remaining P10 questions.
 

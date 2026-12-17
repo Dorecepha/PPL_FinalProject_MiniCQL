@@ -1,6 +1,6 @@
 """Synthetic stay series for semantics rules 5 and 6."""
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from decimal import Decimal
 
 import pytest
@@ -80,6 +80,17 @@ def test_explicit_offsets_at_same_instant_match_closed_boundary():
     local_offset = timezone(timedelta(hours=7))
     window = TimeWindow(ADMISSION, ADMISSION, include_start=True, include_end=True)
     assert window.select([(ADMISSION.astimezone(local_offset), 20)]) == (20,)
+
+
+def test_closed_window_distinguishes_two_instants_in_a_repeated_local_hour():
+    class RepeatedHour(tzinfo):
+        def utcoffset(self, time):
+            return -(4 + time.fold) * HOUR
+
+    first = datetime(2026, 11, 1, 1, 30, tzinfo=RepeatedHour(), fold=0)
+    second = first.replace(fold=1)
+    window = TimeWindow(second, second, include_start=True, include_end=True)
+    assert window.select([(first, 10), (second, 20)]) == (20,)
 
 
 def test_date_only_event_requires_explicit_conversion():
