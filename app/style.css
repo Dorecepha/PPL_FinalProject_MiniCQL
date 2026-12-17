@@ -52,7 +52,6 @@ textarea {
 textarea:focus-visible { outline-offset: -3px; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; }
 #run-status { font-size: .85rem; }
-#run-status:empty { display: none; }
 button, summary { cursor: pointer; }
 button {
   background: var(--accent);

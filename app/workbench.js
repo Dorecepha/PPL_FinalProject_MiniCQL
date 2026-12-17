@@ -113,7 +113,6 @@ if (errors) {
     link.addEventListener("click", (event) => {
       event.preventDefault();
       const editor = document.getElementById(link.hash.slice(1));
-      editor.focus();
       if (link.dataset.line && editor.value === editor.defaultValue) {
         const lines = editor.value.split("\n");
         const line = Number(link.dataset.line) - 1;
@@ -122,6 +121,7 @@ if (errors) {
         const offset = lines.slice(0, line).reduce((length, text) => length + text.length + 1, 0);
         editor.setSelectionRange(offset + prefix.length, offset + prefix.length);
       }
+      editor.focus();
     });
   }
 } else {
