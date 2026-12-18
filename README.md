@@ -4,6 +4,14 @@ A small dialect of HL7 CQL for clinical screening criteria (SIRS, qSOFA, Sepsis-
 in which missing data and time windows have explicit, formally defined meaning.
 Final project for Principles of Programming Languages (IT092IU).
 
+## Run the instructor demo
+
+After setup and parser generation, run `python -m app.server` from the
+repository root and open [MiniCQL](http://127.0.0.1:8000/). The synthetic
+examples work offline. Follow the [three-minute walkthrough](docs/instructor-demo.md)
+to demonstrate unknown values, rule inspection and time boundaries.
+The [workbench guide](app/README.md) covers the optional cached cohort.
+
 ## Setup (once)
 
 Needs Python 3.10+ and Java 11+ (`antlr4-tools` offers to install a Java runtime if it finds none).
@@ -57,7 +65,7 @@ scalar checks and reports skips for the lexer and parser suites. Keep
 | `engine/` | Parser wrapper, AST, checker and evaluator (Python) |
 | `data/` | Loaders and mappings for the MIMIC-IV demo (data itself is not committed) |
 | `rules/` | The corpus: criteria written in MiniCQL, plus labelled invalid programs |
-| `evidence/` | Checks P1 to P10 and their saved outputs |
+| [`evidence/`](evidence/README.md) | P1–P10 evidence matrix, reproduction commands and limits on claims |
 | `app/` | The workbench app |
 | `decisions/` | One decision record per design choice |
 | `scripts/` | Build scripts |

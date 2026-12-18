@@ -1,3 +1,4 @@
+from pathlib import Path
 from threading import Thread
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -21,6 +22,20 @@ def test_presets_match_the_hand_checked_snapshots():
     assert outcome.rows[4].b_details["LowPressure"] is True
 
 
+def test_demo_default_changes_only_unknown_sirs_outcomes_and_warns():
+    a, _ = presets()
+    example = Path(__file__).resolve().parents[1] / "docs" / "demo" / "sirs_default_false.cql"
+    b = example.read_text(encoding="utf-8").rstrip()
+    assert b == a.replace("report SIRS", "define Screen: SIRS default false\nreport Screen")
+    result = compare(a, b)
+    assert [d.severity for d in result.b.diagnostics] == ["warning"]
+    assert [(row.a, row.b) for row in result.rows] == [
+        (True, True), (True, True), (False, False), (False, False),
+        (None, False), (None, False),
+    ]
+    assert result.rows[4].category == "Unknown"
+
+
 def test_comparison_reruns_edited_source():
     a, b = presets()
     original = "at least 2 of"
@@ -28,6 +43,22 @@ def test_comparison_reruns_edited_source():
     outcome = compare(a, b.replace(original, "at least 3 of", 1))
     assert outcome.rows[0].a is True
     assert outcome.rows[0].b is False
+
+
+def test_stay_filter_offers_the_current_categories_and_keeps_all_evidence():
+    from app.server import render
+
+    a, b = presets()
+    page = render(compare(a, b))
+    assert 'id="stay-filter" hidden' in page
+    assert '<option value="">All stays (6)</option>' in page
+    assert '<option value="Unknown">Unknown (2)</option>' in page
+    assert '<option value="Only A">Only A (1)</option>' in page
+    assert page.count('class="evidence-row"') == 6
+    edited = render(compare(a, b.replace("at least 2 of", "at least 3 of")))
+    assert '<option value="Only A">Only A (2)</option>' in edited
+    assert '<option value="Only B">' not in edited
+    assert 'id="stay-filter"' not in render(compare(a, "define invalid"))
 
 
 def test_comparison_results_do_not_share_mutable_snapshot_state():

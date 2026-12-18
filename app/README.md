@@ -23,6 +23,10 @@ admission anchor. Select **View** on a stay to see its values with units
 and the evaluated criteria for both rules. A stay belongs to **Unknown**
 when either report is unknown, including when the other rule flags.
 The table shows both rule outcomes alongside that category.
+Use **Show stays** to filter by a nonempty category. The counts above the
+table always describe the full cohort. Select **All stays** to restore the
+rows and any evidence panels you had open. A new comparison starts with
+all stays visible.
 
 Editing a rule labels the displayed results as the previous run until you
 rerun the comparison. If a run fails, use the links in the error summary

@@ -131,6 +131,29 @@ for (const button of document.querySelectorAll(".evidence-toggle")) {
   button.addEventListener("click", () => showEvidence(evidence.hidden));
 }
 
+const stayFilter = document.getElementById("stay-filter");
+if (stayFilter) {
+  const select = stayFilter.querySelector("select");
+  const categories = document.querySelectorAll("#stay-results .category");
+  function filterStays() {
+    let visible = 0;
+    for (const cell of categories) {
+      const row = cell.closest("tr");
+      const button = row.querySelector(".evidence-toggle");
+      const evidence = document.getElementById(button.getAttribute("aria-controls"));
+      row.hidden = select.value !== "" && cell.textContent !== select.value;
+      evidence.hidden = row.hidden || button.getAttribute("aria-expanded") !== "true";
+      if (!row.hidden) visible++;
+    }
+    stayFilter.querySelector('[role="status"]').textContent =
+      select.value ? `Showing ${visible} of ${categories.length} stays · Counts cover all stays` : "";
+  }
+  select.addEventListener("change", filterStays);
+  window.addEventListener("pageshow", filterStays);
+  filterStays();
+  stayFilter.hidden = false;
+}
+
 const errors = document.getElementById("run-errors");
 if (errors) {
   errors.focus();

@@ -169,6 +169,10 @@ def _results(result: Comparison) -> str:
 
     cards = "".join(f"<div><dt>{label}</dt><dd>{count}</dd></div>"
                     for label, count in result.counts.items())
+    options = "".join(
+        f'<option value="{escape(label)}">{escape(label)} ({count})</option>'
+        for label, count in result.counts.items() if count
+    )
     rows = []
     for row in result.rows:
         stay = escape(row.stay)
@@ -207,8 +211,12 @@ def _results(result: Comparison) -> str:
         f'<dl class="counts">{cards}</dl>'
         '<p class="count-note">Unknown includes stays where either report is unknown.</p>'
         f'{_criterion_counts(result)}'
+        '<div id="stay-filter" hidden><label for="category-filter">Show stays</label>'
+        '<select id="category-filter" aria-controls="stay-results">'
+        f'<option value="">All stays ({len(result.rows)})</option>{options}</select>'
+        '<span role="status"></span></div>'
         '<div class="table-wrap" role="region" aria-label="Per-stay comparison" tabindex="0">'
-        f'<table><thead><tr><th scope="col">Stay</th>'
+        f'<table id="stay-results"><thead><tr><th scope="col">Stay</th>'
         f'<th scope="col">A · <code>{escape(result.a.report)}</code></th>'
         f'<th scope="col">B · <code>{escape(result.b.report)}</code></th><th scope="col">Category</th>'
         f'<th scope="col">Evidence</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'

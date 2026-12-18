@@ -89,6 +89,10 @@ a { color: var(--accent); font-size: .9rem; }
 .criterion-counts { margin: 0 12px 12px; }
 .criterion-counts summary { color: var(--accent); font-weight: 650; }
 .criterion-counts caption { text-align: left; padding-top: 8px; }
+#stay-filter:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 12px 12px; }
+#stay-filter label { font-weight: 650; }
+#stay-filter select { font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+#stay-filter span { font-size: .85rem; color: var(--muted); }
 .table-wrap { overflow-x: auto; border-radius: 0 0 9px 9px; }
 table { border-collapse: collapse; width: 100%; text-align: left; }
 th, td { padding: 6px 10px; border-top: 1px solid var(--line); vertical-align: middle; font-size: .875rem; overflow-wrap: anywhere; }
