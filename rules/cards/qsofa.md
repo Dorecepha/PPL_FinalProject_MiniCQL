@@ -164,7 +164,7 @@ measurements. This is a new hidden choice, HC-16 below.
 | V4 | Time window, which value, simultaneity | §5 | Hidden choice | Singer gives no time semantics at all; Seymour's window is for the *study*, not the bedside score |
 | V5 | How many criteria are needed | Box 4 states none; "any 2 of 3" (805); "qSOFA ≥2?" (808) | Hidden choice | Box 4 read alone, or Box 3's "or", gives ≥1. We use ≥2 and cite p. 805 |
 | V6 | Which SBP when arterial-line and cuff disagree | none | Hidden choice | mimic-code pools both into `sysbp` (§8) |
-| V7 | GCS in an intubated or sedated patient | none | Hidden choice | The verbal subscore is unobtainable. mimic-code's answer (score it 15, i.e. normal) is a strong clinical claim nobody states in either paper |
+| V7 | Mentation under sedation | No specific scoring convention here | Requires context | Document the assessment and whether a reliable pre-sedation value exists. |
 | V8 | Is qSOFA a diagnosis or a prompt? | "supporting its use as a prompt to consider possible sepsis" (Seymour, 762) | Out of reach | Affects how a positive result should be reported, not how it is computed. The rule file should say qSOFA is a screen |
 
 ## 8. Implementations compared
@@ -185,8 +185,8 @@ compares against**. That mismatch is itself a finding (HC-17).
 | Window (start, end, anchor) | ICU admission (`intime`) to `intime + 1 DAY`. **Vitals exclude the instant of admission** (`DATETIME_DIFF(charttime, intime, SECOND) > 0`), so the start is **open**; GCS uses a plain `between`, so its start is **closed** | vitals_first_day.sql:52–54; gcs_first_day.sql:80 |
 | Which value per variable | Worst: `sysbp_min`, `resprate_max`, `mingcs`. Each may come from a different time | qsofa.sql:25–33 |
 | GCS tie-breaking | Minimum GCS chosen by `ROW_NUMBER() OVER (PARTITION BY icustay_id ORDER BY gcs.GCS, gcs.charttime)`, so ties go to the **earliest** charttime | gcs_first_day.sql:123–126, 140 |
-| GCS when a subscore is missing | **Imputed to normal**: `coalesce(GCSMotor,6) + coalesce(GCSVerbal,5) + coalesce(GCSEyes,4)` (6+5+4 = 15). A partially charted GCS is filled up to 15, not left NULL | gcs_first_day.sql:105–107, 110–112 |
-| GCS when intubated or sedated | **Set to 15.** "replace GCS during sedation with 15": `when b.GCSVerbal = 0 then 15`. ET/Trach verbal responses are coded 0 first | gcs_first_day.sql:57–58, 96–101 |
+| Partial GCS | Available components can be combined with prior values or component maxima. The total depends on the available components. | gcs_first_day.sql:103–118 |
+| Airway coding | The header cites SAPS II's use of pre-sedation information from a physician or record. The SQL supplies a constant 15 for verbal zero or qualifying prior zero with missing current verbal. | gcs_first_day.sql:17–22, 57–58, 96–101 |
 | GCS carry-forward | The previous charted subscores are carried forward if the current time has none, provided the previous reading is within 6 hours | gcs_first_day.sql:110–112, 116–118 |
 | A stay with no data at all | Still gets a row with qsofa = 0 (LEFT JOIN from all `icustays`) | qsofa.sql:66–68 |
 | Suspected infection | **Not checked at all.** The script scores every ICU stay, infection or not | qsofa.sql (absent) |
@@ -200,8 +200,8 @@ compares against**. That mismatch is itself a finding (HC-17).
 | HC-8 | **Correct.** Currently "Threshold for altered mentation / GCS ≤ 13 / An ordinary comparison". It should record that the normative source gives *no* threshold, that Singer 2016 p. 805 says the task force chose "any GCS <15", and that mimic-code implements Seymour's GCS ≤13 instead — the two primary sources disagree, and the script follows the one that was superseded | The current row reads as a units-and-cutoff detail. It is the corpus's strongest example of a hidden choice |
 | HC-16 | **New.** Derivation window vs scoring window: qSOFA was derived over −48 h to +24 h around infection onset (Seymour p. 763) but mimic-code scores it over ICU admission to +24 h | Comparing an implementation to the paper's AUROC compares two different measurements |
 | HC-17 | **New.** Open vs closed window start, *within one score*: MIMIC-III `vitals_first_day` excludes `charttime = intime`, `gcs_first_day` includes it | Answers dore's stage-3 open decision with evidence: mimic-code itself is inconsistent, so MiniCQL must state window-end inclusivity explicitly rather than inherit a convention |
-| HC-18 | **New.** GCS subscore imputation to normal (6/5/4) and carry-forward within 6 h | `mingcs` is therefore almost never NULL, so qsofa.sql's own NULL handling rarely fires for GCS. Two layers of imputation, the inner one invisible from the score script |
-| HC-19 | **New.** GCS set to 15 during intubation or sedation | The sickest patients score as neurologically normal. A clinical claim made in SQL, absent from both papers |
+| HC-18 | Partial component imputation | Separate this from having no recorded examination. |
+| HC-19 | Airway-coded verbal zero | A constant 15 cannot establish the pre-sedation examination. |
 | HC-20 | **New.** qSOFA computed without any suspicion-of-infection precondition, and inside the ICU | Both papers scope qSOFA to suspected infection outside the ICU (§6) |
 | HC-21 | **New.** The script emits a 0–3 score and leaves the ≥2 threshold to the caller | Where a criterion stops being a criterion. The "≥2" in Fig 1 (p. 808) is nobody's code |
 
@@ -211,10 +211,9 @@ and do **not** apply to this MIMIC-III script — see HC-17.
 
 ## 9. Hand-made test patients
 
-**The "Script result" column is predicted, not observed.** No patient here has been run
-through `mimic-code` or any engine; each is a hand-derivation from the SQL read in §8.
-Stage 2 and evidence check P7 will test them against real output. Q7 in particular depends
-on a same-instant timestamp edge that is easy to get wrong by hand.
+The MIMIC-III outputs are hand predictions. P7 makes no exact-match claim
+for qSOFA. The [AI pilot](../../evidence/p10-ai-review.md) compares Q5 with
+missing and supplied total GCS in both MiniCQL variants.
 
 "Paper" follows Box 4 + "any 2 of 3" (p. 805) read with Kleene logic, taking altered
 mentation as GCS <15, the reading Singer 2016 says the task force chose. "Seymour" is the
@@ -225,18 +224,16 @@ suspected infection unless stated.
 | --- | --- | --- | --- | --- | --- |
 | Q1 | RR 26 @ +3; SBP 92 @ +5; GCS 15 | T (2 of 3) | T (2 of 3) | qsofa 2 | Agree. The clean case |
 | Q2 | RR 24 @ +2; **GCS 14** @ +4; SBP 120 | T (2 of 3: RR, mentation) | F (1 of 3: GCS 14 is the reference category) | qsofa 1 | **V1 alone.** One patient, two primary sources, opposite answers. This is the demo patient for the report |
-| Q3 | RR 24 @ +2; SBP missing; GCS missing | U (1 true, 2 unknown) | U | qsofa 1 | HC-1: both missing components imputed to 0. HC-18: a missing GCS is additionally filled to 15 before that |
-| Q4 | RR 28 @ +6; SBP 88 @ +6; intubated and sedated throughout, verbal unobtainable | U for mentation, so T anyway (2 of 3 from RR and SBP) | T | qsofa 2 | Agree on the answer, **for the wrong reason**: the script scores mentation 0 via GCS=15 (HC-19), not unknown. Change SBP to 110 and they diverge |
-| Q5 | RR 28 @ +6; SBP 110; intubated and sedated; motor 4, eyes 3, verbal unobtainable | U (RR true, SBP false, mentation unknown) | U | qsofa 1 | HC-19: GCS forced to 15, so mentation scores 0 and the stay reads "screen negative". True GCS is at most 4+3+1 = 8 |
+| Q3 | RR 24 at +2, SBP missing, no GCS record | U | U | qSOFA 1 | Missing components contribute zero to the SQL total. |
+| Q4 | RR 28, SBP 88, verbal untestable under sedation | T | T | qSOFA 2 if only the airway-coded 15 is available | Two known positives suffice even with unknown mentation. |
+| Q5 | RR 28, SBP 110, sedated, motor 4, eyes 3, verbal untestable | U with missing total | U with missing total | qSOFA 1 if the airway code yields 15 and no lower GCS enters the window | Neither sedation nor an untestable verbal response establishes a true total. |
 | Q6 | GCS 11 charted @ +1 only; nothing else charted after | T? Not determined — the paper gives no window or value rule (V4) | same | qsofa 1 | HC-18 carry-forward: the GCS 11 propagates to later timepoints within 6 h, then `mingcs` = 11 |
 | Q7 | RR 23 charted exactly at `intime`; GCS 12 charted exactly at `intime`; SBP 130 | T (2 of 3) | T (2 of 3) | qsofa 1 | **HC-17**: the RR at `intime` is excluded (open start in `vitals_first_day`) but the GCS at `intime` is kept (closed start in `gcs_first_day`). One timestamp, two conventions |
 | Q8 | No values recorded | U | U | qsofa 0 | HC-1, and the LEFT JOIN at qsofa.sql:66–68 |
 | Q9 | RR 26, SBP 90, GCS 10; **no suspicion of infection** | Undefined — qSOFA's precondition fails (§6) | Undefined | qsofa 3 | HC-20: the script scores it anyway. MiniCQL should make the precondition statable |
 
-Q2 is the headline patient for the report: it isolates V1 with nothing else moving. Q5 and
-Q7 are the ones no reading of the papers predicts — they come entirely from the input
-tables, two levels below the score script. Q3, Q5 and Q8 are where default mode and mimic
-mode must disagree.
+Q2 isolates the threshold choice. Q5 isolates input handling only when the
+scenario specifies how the verbal response is encoded.
 
 ## 10. Constructs needed (feeds the coverage table)
 
@@ -281,5 +278,5 @@ checking whether rule 7 in the plan doc's draft covers it.
    or restrict P7's exact-match requirement to SIRS and report qSOFA as default-mode only.
    Recommendation: the latter — say so plainly in `evidence/README.md` rather than invent a
    reference. Teammate 1 should know before building stage 2. dore.
-6. **Ask a clinician (P10):** would they call Q5 (intubated, sedated, true GCS ~8, scored
-   15 by mimic-code) a negative qSOFA screen? This is the best single card in the P10 set.
+6. **Clinical review (P10).** What pre-sedation evidence would support
+   a value for Q5, and how should uncertainty be shown if it is unavailable?

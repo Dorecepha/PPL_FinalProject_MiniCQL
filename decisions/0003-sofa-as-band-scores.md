@@ -4,23 +4,17 @@ Status: accepted (2026-11-30)
 
 ## Decision
 
-MiniCQL gains two constructs: a **band score**, which maps a numeric value to points
-through ordered ranges, and a numeric **sum** over scores. SOFA is written in MiniCQL as six
-band scores added together, with every threshold visible in the rule text.
-
-Provisional syntax only; the rule and its evaluation are fixed in `semantics/semantics.md`
-(stage 3), per decision 0001.
+Rule 8 maps measured values to points using explicit adjacent intervals.
+The [snapshot rule](../rules/core/sofa_snapshot_mimic.cql) combines renal
+inputs and adds six organ scores. Its creatinine bands are
 
 ```
-score sofa_renal from creatinine:
-  >= 5.0        -> 4
-  3.5 .. 4.9    -> 3
-  2.0 .. 3.4    -> 2
-  1.2 .. 1.9    -> 1
-  otherwise     -> 0
-
-define sofa: sum of (sofa_respiration, sofa_coagulation, sofa_liver,
-                     sofa_cardiovascular, sofa_cns, sofa_renal)
+score renal_creatinine from creatinine:
+    [0, 1.2) -> 0
+    [1.2, 2.0) -> 1
+    [2.0, 3.5) -> 2
+    [3.5, 5.0) -> 3
+    [5.0, +inf) -> 4
 ```
 
 A band score is a total function over **measured** values only. An unmeasured input makes
@@ -29,11 +23,8 @@ HC-31.
 
 ## Why
 
-`at least k of` cannot express SOFA, because SOFA's weights are unequal: one organ can
-contribute 4 points. `rules/coverage.md` shows this directly — `k of` is earned by SIRS and
-qSOFA but not by Sepsis-3, and the band-score column is earned by Sepsis-3 alone with 8
-ticks. So the construct is necessary and it is necessary exactly once, which is the kind of
-thing the coverage table exists to establish.
+A threshold count treats each component as one vote. SOFA assigns up to
+four points to each organ. A numeric sum preserves those weights.
 
 Keeping the bands **in the rule text** is the project's whole claim. A clinician auditing a
 sepsis rule has to be able to see that creatinine 3.5 scores 3, and that an unmeasured

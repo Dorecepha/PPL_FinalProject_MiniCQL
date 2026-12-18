@@ -129,7 +129,9 @@ implementation's own.
 | Missing component in the combination | NULL component imputed as 0: "Impute 0 if the score is missing" | sirs.sql:89–95 |
 | A stay with no data at all | Still gets a row with SIRS = 0 (LEFT JOIN from all ICU stays) | sirs.sql:97–99 |
 | Join keys that could pull data from another stay | Labs and blood gases join on `subject_id` and the time window, not on `stay_id`. Pre-ICU (ED, ward) results in the 6 h before admission count, and two stays within 30 h share results | first_day_lab.sql:14, 67; first_day_bg_art.sql:32 |
-| Strictness | All strict, matching the paper | sirs.sql:56–79 |
+| Strictness | The SQL uses strict bounds for the abnormal values. | sirs.sql:56–79 |
+| Time boundaries | Vitals, labs and arterial blood gases include both endpoints in MIMIC-IV. HC-17 concerns the MIMIC-III qSOFA inputs. | first_day_vitalsign.sql:33–34, first_day_lab.sql:15–16, 68–69, first_day_bg_art.sql:34–35 |
+| Simultaneous readings | For the same stay and chart time, 37.0 and 38.5 °C average to 37.75 before selecting extrema. With no other temperatures the high reading no longer triggers fever. | vitalsign.sql:49–60, 99 and first_day_vitalsign.sql |
 | Baseline, other causes | Ignored | (absent) |
 | Ties and ordering | None needed (one row per stay) | |
 
@@ -140,10 +142,9 @@ filters), HC-13 (join on patient, not stay), HC-14 (no data at all gives 0), HC-
 
 ## 9. Hand-made test patients
 
-**The "Script result" column is predicted, not observed.** No patient here has been run
-through `mimic-code` or any engine; each is a hand-derivation from the SQL read in §8.
-Stage 2 and evidence check P7 will test all of them against real output, and any that are
-wrong are findings about this card, not about the implementation.
+The script column contains hand predictions. The [AI pilot](../../evidence/p10-ai-review.md)
+runs P3 through the windowed rule. The [demo comparison](../../evidence/differential/README.md)
+covers a separate cohort.
 
 "Paper" follows Table 1 read with Kleene logic: a component with no value is unknown.
 Times are hours from ICU admission. Values outside the 30 h window are invisible to the

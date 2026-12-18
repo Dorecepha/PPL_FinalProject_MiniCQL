@@ -38,10 +38,9 @@ Composition matters too, and is easy to get wrong: `sepsis3.sql:57–62` bounds 
 24 h, so data from up to 72 h before suspicion reaches the result (HC-26). A window over an
 aggregate is wider than it reads.
 
-Windows are also where most disagreement with SQL will come from, and `rules/coverage.md`
-shows why: of the 21 ticks across windows, aggregates and bins, 16 come only from
-reproducing `mimic-code`, and **all four** bin ticks do. Time semantics are almost entirely
-an implementation invention, so they are exactly what must be written down.
+Boundary choices affect which observations enter a score. In particular,
+a reading at the exact admission time can be included by one MIMIC-III
+input query and excluded by another (HC-17).
 
 ## Alternatives considered
 
@@ -54,8 +53,7 @@ an implementation invention, so they are exactly what must be written down.
   Sepsis-3 needs a closed-ended window on one axis and left-open bins on another in the same
   rule.
 - **Exact timestamps only, no bins.** Simpler semantics, and it cannot reproduce
-  `sofa.sql`'s hourly series, which the 24-hour rolling window depends on — including its
-  ramp-up over the first 23 hours of a stay (HC-24).
+  `sofa.sql`'s hourly grid, including pre-admission rows in early frames (HC-24).
 - **Leave bins to the loader** and keep them out of the language. Moves a declared choice
   back into untested code, and the loader is already the place three other hidden choices
   live (HC-12, HC-13, HC-28); adding a fourth invisible one works against the project.
