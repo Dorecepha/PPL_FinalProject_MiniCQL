@@ -1,5 +1,6 @@
 """Synthetic stay series for semantics rules 5 and 6."""
 
+import time
 from datetime import date, datetime, timedelta, timezone, tzinfo
 from decimal import Decimal
 
@@ -80,6 +81,21 @@ def test_explicit_offsets_at_same_instant_match_closed_boundary():
     local_offset = timezone(timedelta(hours=7))
     window = TimeWindow(ADMISSION, ADMISSION, include_start=True, include_end=True)
     assert window.select([(ADMISSION.astimezone(local_offset), 20)]) == (20,)
+
+
+def test_earliest_utc_instant_does_not_depend_on_host_timezone(monkeypatch):
+    first = datetime.min.replace(tzinfo=timezone.utc)
+    window = TimeWindow(first, first, include_start=True, include_end=True)
+    # A conversion to local time west of UTC would underflow into year zero.
+    try:
+        with monkeypatch.context() as env:
+            if hasattr(time, "tzset"):
+                env.setenv("TZ", "EST5")
+                time.tzset()
+            assert window.select([(first, 1)]) == (1,)
+    finally:
+        if hasattr(time, "tzset"):
+            time.tzset()
 
 
 def test_closed_window_distinguishes_two_instants_in_a_repeated_local_hour():
