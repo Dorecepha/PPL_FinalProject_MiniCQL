@@ -50,6 +50,24 @@ class WindowBoundError(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
+class CandidateEvidence:
+    """One onset candidate as the rule saw it, recorded only when requested."""
+    anchors: Mapping[str, datetime | None]
+    values: Mapping[str, Scalar]
+    sub_rules: Mapping[str, Scalar]
+    predicate: Truth
+    eligible: bool
+    order: tuple[tuple[bool, datetime | None], ...] | None
+
+
+@dataclass(frozen=True, slots=True)
+class OnsetEvidence:
+    onset: Onset
+    candidates: tuple[CandidateEvidence, ...]
+    selected: int | None
+
+
+@dataclass(frozen=True, slots=True)
 class StayResult:
     patient: str
     stay: str
@@ -57,6 +75,7 @@ class StayResult:
     sub_rules: dict[str, Scalar]
     windows: tuple[WindowEvidence, ...] = ()
     assumptions: dict[str, Scalar] = field(default_factory=dict, kw_only=True)
+    onsets: tuple[OnsetEvidence, ...] = field(default=(), kw_only=True)
 
 
 def _is_number(value: object) -> bool:
@@ -220,35 +239,51 @@ def _in_onset_window(onset: Onset, candidate: Stay) -> bool:
 
 
 def _evaluate_onsets(
-    program: CheckedProgram, stay: Stay, assumptions: Mapping[str, Scalar]
+    program: CheckedProgram, stay: Stay, assumptions: Mapping[str, Scalar],
+    trace: list[OnsetEvidence] | None = None,
 ) -> dict[str, datetime | None]:
     best = {}
-    for record in stay.candidates:
+    traced: dict[str, list[CandidateEvidence]] = {onset.name.text: [] for onset in program.onsets}
+    for index, record in enumerate(stay.candidates):
         candidate = replace(
             stay, values={**stay.values, **record.values}, anchors={**stay.anchors, **record.anchors}
         )
-        values, _ = _evaluate_definitions(program, candidate, assumptions)
+        values, sub_rules = _evaluate_definitions(program, candidate, assumptions)
         for onset in program.onsets:
-            if _evaluate(onset.predicate, values, candidate) is not True:
-                continue
-            primary = _read_time(candidate, onset.order[0].text)
-            if primary is None or not _in_onset_window(onset, candidate):
-                continue
-            times = (_read_time(candidate, key.text) for key in onset.order)
-            order = tuple((time is None, _comparison_time(time) if time is not None else None)
-                          for time in times)
-            name = onset.name.text
-            if name not in best or order < best[name][0]:
-                output_index = 0 if onset.output_time.text == onset.order[0].text else -1
-                best[name] = (order, order[output_index][1])
-    return {onset.name.text: best.get(onset.name.text, (None, None))[1] for onset in program.onsets}
+            predicate = _evaluate(onset.predicate, values, candidate)
+            order = None
+            eligible = False
+            if predicate is True:
+                primary = _read_time(candidate, onset.order[0].text)
+                eligible = primary is not None and _in_onset_window(onset, candidate)
+            if eligible:
+                times = (_read_time(candidate, key.text) for key in onset.order)
+                order = tuple((time is None, _comparison_time(time) if time is not None else None)
+                              for time in times)
+                name = onset.name.text
+                if name not in best or order < best[name][0]:
+                    output_index = 0 if onset.output_time.text == onset.order[0].text else -1
+                    best[name] = (order, order[output_index][1], index)
+            if trace is not None:
+                traced[onset.name.text].append(CandidateEvidence(
+                    dict(candidate.anchors), dict(record.values), sub_rules,
+                    cast(Truth, predicate), eligible, order,
+                ))
+    if trace is not None:
+        trace.extend(
+            OnsetEvidence(onset, tuple(traced[onset.name.text]),
+                          best[onset.name.text][2] if onset.name.text in best else None)
+            for onset in program.onsets
+        )
+    return {onset.name.text: best[onset.name.text][1] if onset.name.text in best else None
+            for onset in program.onsets}
 
 
 def evaluate(
     program: CheckedProgram, stays: Iterable[Stay], mode: Literal["default", "mimic"] = "default",
-    *, trace_windows: bool = False,
+    *, trace_windows: bool = False, trace_onsets: bool = False,
 ) -> list[StayResult]:
-    """Use the checked rule's semantics, optionally recording window selections."""
+    """Use the checked rule's semantics, optionally recording window and onset evidence."""
     if mode not in ("default", "mimic"):
         raise ValueError(f"unsupported evaluation mode {mode!r}")
 
@@ -258,11 +293,12 @@ def evaluate(
         windows: list[WindowEvidence] | None = [] if trace_windows else None
         _, sub_rules = _evaluate_definitions(program, stay, assumptions, windows)
         report_values: dict[str, ReportValue] = dict(sub_rules)
+        onsets: list[OnsetEvidence] | None = [] if trace_onsets else None
         if program.onsets:
-            report_values.update(_evaluate_onsets(program, stay, assumptions))
+            report_values.update(_evaluate_onsets(program, stay, assumptions, onsets))
         reports = {name.text: report_values[name.text] for name in program.reports}
         results.append(StayResult(
             stay.patient, stay.stay, reports, sub_rules, tuple(windows or ()),
-            assumptions=dict(assumptions),
+            assumptions=dict(assumptions), onsets=tuple(onsets or ()),
         ))
     return results

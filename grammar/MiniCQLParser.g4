@@ -1,14 +1,19 @@
-// MiniCQL parser. Owner: Teammate 2.
 // Starting sketch of the core layers from the build guide (stage 4).
 // Precedence from loosest to tightest: default < or < and < not < atom.
 // comparison takes two operands, never a comparison, so a < b < c is a syntax error.
-// Windowed extrema use exact timestamps and explicit interval delimiters.
+// Windowed extrema use exact timestamps and explicit interval delimparters.
 parser grammar MiniCQLParser;
 
 options { tokenVocab = MiniCQLLexer; }
 
-program     : statement+ EOF ;
-statement   : define | score | assumption | onset | report ;
+program     : header? statement+ EOF ;
+// Optional provenance, after Arden Syntax's maintenance and library slots.
+header      : RULE STRING (VERSION (STRING | NUM))? (STATUS ID)? (SOURCE STRING)* ;
+statement   : define | score | assumption | onset | report | example ;
+// An expected outcome the checker runs: inputs left out are missing.
+example     : EXAMPLE STRING? COLON (binding (COMMA binding)*)? EXPECT ID EQ expected ;
+binding     : ID EQ (signedNumber STRING? | TRUE | FALSE) ;
+expected    : signedNumber | TRUE | FALSE | UNKNOWN ;
 define      : DEFINE ID COLON expr ;
 score       : SCORE ID FROM expr COLON band+ ;
 report      : REPORT ID (COMMA ID)* ;
@@ -26,7 +31,7 @@ atom        : comparison | atLeast | missingTest | aggregate | numericReduction 
             | LPAREN expr RPAREN ;
 
 comparison  : operand relop operand ;
-operand     : ID | NUM | aggregate | numericReduction ;
+operand     : ID | NUM STRING? | aggregate | numericReduction ;
 relop       : GT | GE | LT | LE | EQ | NEQ ;
 missingTest : ID IS NOT? MISSING ;
 atLeast     : AT LEAST NUM OF LPAREN expr (COMMA expr)* RPAREN ;

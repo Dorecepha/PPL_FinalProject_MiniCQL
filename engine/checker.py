@@ -2,10 +2,14 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from decimal import Decimal
+from difflib import get_close_matches
+
+from engine import units
 from typing import Literal
 
 from engine.ast import Aggregate, Assumption, BandScore, Binary, BooleanLiteral, Default, Definition, Expr
-from engine.ast import Location, MissingTest, Name, Negation
+from engine.ast import Example, Location, MissingTest, Name, Negation, RuleHeader
 from engine.ast import NumberLiteral, NumericReduction, Onset, Program, Threshold, TimeBound
 
 
@@ -13,12 +17,20 @@ from engine.ast import NumberLiteral, NumericReduction, Onset, Program, Threshol
 class Input:
     kind: Literal["bool", "num", "series", "time"]
     unit: str | None = None
+    plausible: tuple[Decimal, Decimal] | None = None  # closed range a real reading can take
 
     def __post_init__(self):
         if self.kind not in ("bool", "num", "series", "time"):
             raise ValueError("input kind must be bool, num, series, or time")
         if self.unit is not None and self.kind not in ("num", "series"):
             raise ValueError("units require a numeric scalar or series")
+        if self.plausible is not None:
+            if self.kind not in ("num", "series"):
+                raise ValueError("a plausible range requires a numeric scalar or series")
+            low, high = self.plausible
+            if not Decimal(low) < Decimal(high):
+                raise ValueError("a plausible range needs low < high")
+            object.__setattr__(self, "plausible", (Decimal(low), Decimal(high)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +50,11 @@ class CheckedProgram:
     assumptions: tuple[Assumption, ...] = ()
     onsets: tuple[Onset, ...] = ()
     boolean_definitions: tuple[str, ...] = field(default=(), kw_only=True)
+    header: RuleHeader | None = field(default=None, kw_only=True)
+    examples: tuple[Example, ...] = field(default=(), kw_only=True)
+
+
+_STATUSES = ("draft", "research", "validated")
 
 
 _BOOL = Input("bool")
@@ -65,7 +82,10 @@ class _Checker:
             self.error(name.location, f"definition cycle through {name.text!r}")
             return None
         if name.text not in self.definitions:
-            self.error(name.location, f"undefined name {name.text!r}")
+            known = [*self.schema, *self.definitions, *self.types]
+            close = get_close_matches(name.text, known, n=1, cutoff=0.7)
+            hint = f"; did you mean {close[0]!r}?" if close else ""
+            self.error(name.location, f"undefined name {name.text!r}{hint}")
             return None
 
         definition = self.definitions[name.text]
@@ -133,6 +153,74 @@ class _Checker:
                 self.error(operand.location, "comparison requires numeric operands")
         if left and right and left.unit and right.unit and left.unit != right.unit:
             self.error(expr.location, "comparison requires compatible units")
+        for literal, other, actual in ((expr.left, expr.right, right), (expr.right, expr.left, left)):
+            if not isinstance(literal, NumberLiteral) or actual is None:
+                continue
+            if literal.unit is not None and not self.check_literal_unit(literal, _label(other), actual):
+                continue
+            if actual.plausible:
+                self.check_plausible(literal, other, actual)
+
+    def check_literal_unit(self, literal: NumberLiteral, name: str, actual: Input) -> bool:
+        """Check a unit written after a number against the input it is compared with."""
+        written = literal.unit
+        if not units.is_known(written) and written != actual.unit:
+            hint = units.spelling_hint(name, actual.unit) if actual.unit else ""
+            self.error(literal.location, f"unknown unit {written!r}{hint}")
+            return False
+        if actual.unit is None:
+            self.error(literal.location, f"{name} has no unit, so remove {written!r}")
+            return False
+        if not units.matches(written, actual.unit):
+            hint = units.conversion_hint(literal.value, written, actual.unit)
+            self.error(literal.location, f"{name} is in {actual.unit}, but this number is in {written}{hint}")
+            return False
+        return True
+
+    def check_header(self, header: RuleHeader) -> None:
+        if header.status is not None and header.status.text not in _STATUSES:
+            self.error(header.status.location, "status must be draft, research or validated")
+
+    def check_example(self, example: Example) -> None:
+        seen = set()
+        for name, value in example.bindings:
+            if name.text in seen:
+                self.error(name.location, f"example sets {name.text!r} twice")
+                continue
+            seen.add(name.text)
+            actual = self.schema.get(name.text)
+            if actual is None:
+                close = get_close_matches(name.text, list(self.schema), n=1, cutoff=0.7)
+                hint = f"; did you mean {close[0]!r}?" if close else ""
+                self.error(name.location, f"an example can set only inputs, and {name.text!r} is not one{hint}")
+            elif actual.kind not in ("bool", "num"):
+                self.error(name.location, f"an example can set only true/false or number inputs; {name.text!r} is a {actual.kind}")
+            elif (actual.kind == "bool") != isinstance(value, BooleanLiteral):
+                self.error(value.location, f"{name.text} needs {'true or false' if actual.kind == 'bool' else 'a number'}")
+            elif isinstance(value, NumberLiteral) and value.unit is not None:
+                self.check_literal_unit(value, name.text, actual)
+        target = example.target
+        if target.text not in self.definitions:
+            self.error(target.location, f"an example must check a definition, and {target.text!r} is not one")
+            return
+        kind = self.types.get(target.text)
+        expected = example.expected
+        if kind is not None and expected is not None and (kind.kind == "bool") != isinstance(expected, BooleanLiteral):
+            self.error(expected.location, f"{target.text} gives {'true/false' if kind.kind == 'bool' else 'a number'}")
+
+    def check_plausible(self, literal: NumberLiteral, other: Expr, actual: Input) -> None:
+        """Warn when a threshold lies where no real reading can be (a likely typo or wrong unit)."""
+        low, high = actual.plausible
+        if low <= literal.value <= high:
+            return
+        name = _label(other)
+        unit = f" {actual.unit}" if actual.unit else ""
+        self.diagnostics.append(Diagnostic(
+            literal.location.line, literal.location.column,
+            f"{literal.value} is outside the plausible range {low} to {high}{unit} for {name}; "
+            "check the number and its unit",
+            "warning",
+        ))
 
     def check_aggregate(self, expr: Aggregate) -> Input | None:
         series = self.resolve(expr.series)
@@ -140,7 +228,7 @@ class _Checker:
             self.error(expr.series.location, "aggregate requires a numeric series")
         self.check_window(expr.start, expr.end)
         if series is not None and series.kind == "series":
-            return Input("num", series.unit)
+            return Input("num", series.unit, series.plausible)
         return None
 
     def require_timestamp(self, name: Name) -> None:
@@ -227,6 +315,12 @@ class _Checker:
         return Input("num", unit)
 
 
+def _label(expr: Expr) -> str:
+    if isinstance(expr, Aggregate):
+        return expr.series.text
+    return getattr(expr, "text", "this value")
+
+
 def check(
     ast: Program, schema: Mapping[str, Input], *, boolean_reports: bool = False,
 ) -> tuple[CheckedProgram | None, list[Diagnostic]]:
@@ -264,9 +358,21 @@ def check(
     for name in ast.reports:
         if name.text not in checker.definitions and name.text not in onsets:
             checker.error(name.location, f"report requires a definition or onset named {name.text!r}")
+    if ast.header is not None:
+        checker.check_header(ast.header)
+    for example in ast.examples:
+        checker.check_example(example)
 
     if any(item.severity == "error" for item in checker.diagnostics):
         return None, checker.diagnostics
+
+    from engine.vacuity import suspicious_definitions
+
+    boolean_names = [item.name.text for item in checker.ordered if checker.types[item.name.text] == _BOOL]
+    for line, column, message in suspicious_definitions(
+        checker.ordered, boolean_names, schema, ast.assumptions,
+    ):
+        checker.diagnostics.append(Diagnostic(line, column, message, "warning"))
 
     if boolean_reports:
         invalid_reports = [name for name in ast.reports if checker.types.get(name.text) != _BOOL]
@@ -275,12 +381,18 @@ def check(
                 checker.error(name.location, "expected a Boolean report")
             return None, checker.diagnostics
 
-    return (
-        CheckedProgram(
-            tuple(schema.items()), tuple(checker.ordered), ast.reports, ast.assumptions, ast.onsets,
-            boolean_definitions=tuple(
-                item.name.text for item in checker.ordered if checker.types[item.name.text] == _BOOL
-            ),
+    program = CheckedProgram(
+        tuple(schema.items()), tuple(checker.ordered), ast.reports, ast.assumptions, ast.onsets,
+        boolean_definitions=tuple(
+            item.name.text for item in checker.ordered if checker.types[item.name.text] == _BOOL
         ),
-        checker.diagnostics,
+        header=ast.header, examples=ast.examples,
     )
+    if program.examples:
+        from engine.examples import failing_examples
+
+        for line, column, message in failing_examples(program):
+            checker.error(Location(line, column), message)
+        if any(item.severity == "error" for item in checker.diagnostics):
+            return None, checker.diagnostics
+    return program, checker.diagnostics

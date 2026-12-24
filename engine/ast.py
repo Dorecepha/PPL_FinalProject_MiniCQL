@@ -23,6 +23,7 @@ class Name:
 class NumberLiteral:
     value: Decimal
     location: Location
+    unit: str | None = None  # written after the number, as in 38 'C'
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,8 +145,28 @@ class Onset:
 
 
 @dataclass(frozen=True, slots=True)
+class RuleHeader:
+    title: str
+    version: str | None
+    status: Name | None
+    sources: tuple[str, ...]
+    location: Location
+
+
+@dataclass(frozen=True, slots=True)
+class Example:
+    label: str | None
+    bindings: tuple[tuple[Name, NumberLiteral | BooleanLiteral], ...]
+    target: Name
+    expected: NumberLiteral | BooleanLiteral | None  # None means the author expects Unknown
+    location: Location
+
+
+@dataclass(frozen=True, slots=True)
 class Program:
     definitions: tuple[Definition, ...]
     reports: tuple[Name, ...]
     assumptions: tuple[Assumption, ...] = ()
     onsets: tuple[Onset, ...] = ()
+    header: RuleHeader | None = None
+    examples: tuple[Example, ...] = ()

@@ -1,4 +1,4 @@
-"""Compare two MiniCQL Boolean reports on a shared cohort."""
+"""Compare two MiniCQL Boolean reports on a shared cohort, or run one rule on a cohort."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -6,10 +6,11 @@ from datetime import datetime
 from pathlib import Path
 from pprint import pformat
 
-from app.cohorts import Cohort, SNAPSHOT, TIMED
+from app.cohorts import ONSET, Cohort, SNAPSHOT, TIMED
 from engine import check, evaluate, parse
+from engine.ast import Name
 from engine.checker import CheckedProgram
-from engine.evaluator import Scalar, WindowBoundError, WindowEvidence
+from engine.evaluator import OnsetEvidence, ReportValue, Scalar, WindowBoundError, WindowEvidence
 from engine.errors import parse_with_parser
 from engine.parser import build_ast
 from engine.windows import TimedValue
@@ -35,6 +36,8 @@ class Rule:
     diagnostics: tuple[Notice, ...]
     assumptions: tuple[tuple[str, Scalar], ...] = ()
     boolean_definitions: tuple[str, ...] = ()
+    report_kinds: tuple[tuple[str, str], ...] = ()
+    header: str = ""  # "SIRS · version 1 · research · Bone 1992", from the rule header
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +46,7 @@ class Inspection:
     tree: str | None = None
     ast: str | None = None
     diagnostics: tuple[Notice, ...] = ()
+    dependencies: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,16 +107,60 @@ def inspect_rule(source: str) -> Inspection:
         if diagnostics:
             notices = tuple(Notice(d.phase, "error", d.message, d.line, d.column) for d in diagnostics)
             return Inspection(tokens, diagnostics=notices)
-        return Inspection(tokens, tree.toStringTree(recog=parser), pformat(build_ast(tree), width=100))
+        ast = build_ast(tree)
+        return Inspection(
+            tokens, tree.toStringTree(recog=parser), pformat(ast, width=100), dependencies=_dependencies(ast),
+        )
     except RecursionError:
         return Inspection("", diagnostics=(Notice("workbench", "error", "This rule is too deeply nested."),))
+
+
+def _names_in(node) -> list[str]:
+    """Every name an AST node refers to, in source order."""
+    if isinstance(node, Name):
+        return [node.text]
+    if isinstance(node, (tuple, list)):
+        return [name for item in node for name in _names_in(item)]
+    if hasattr(node, "__dataclass_fields__"):
+        skip = {"location", "name"}
+        return [name for field in node.__dataclass_fields__ if field not in skip
+                for name in _names_in(getattr(node, field))]
+    return []
+
+
+def _dependencies(ast) -> str:
+    """List what each definition uses and what uses it, so no dependency stays hidden."""
+    statements = [(item.name.text, item.expression) for item in ast.definitions]
+    statements += [(item.name.text, (item.predicate, item.order, item.window)) for item in ast.onsets]
+    defined = {name for name, _ in statements} | {item.name.text for item in ast.assumptions}
+    uses = {name: list(dict.fromkeys(_names_in(body))) for name, body in statements}
+    used_by: dict[str, list[str]] = {}
+    for name, names in uses.items():
+        for used in names:
+            used_by.setdefault(used, []).append(name)
+    reported = {item.text for item in ast.reports}
+    lines = []
+    for name, names in uses.items():
+        inputs = [item for item in names if item not in defined]
+        rules = [item for item in names if item in defined]
+        parts = []
+        if rules:
+            parts.append("uses " + ", ".join(rules))
+        if inputs:
+            parts.append("reads " + ", ".join(inputs))
+        users = used_by.get(name, [])
+        parts.append("used by " + ", ".join(users) if users else ("reported" if name in reported else "used by nothing"))
+        lines.append(f"{name}: " + " · ".join(parts))
+    return "\n".join(lines)
 
 
 def _length_error() -> Notice:
     return Notice("workbench", "error", f"Keep each rule within {MAX_RULE_LENGTH:,} characters.")
 
 
-def _compile(source: str, cohort: Cohort) -> tuple[Rule, CheckedProgram | None]:
+def _compile(
+    source: str, cohort: Cohort, *, single_boolean: bool = True,
+) -> tuple[Rule, CheckedProgram | None]:
     source = source.replace("\r\n", "\n").replace("\r", "\n")
     if len(source) > MAX_RULE_LENGTH:
         return Rule(source, None, (_length_error(),)), None
@@ -123,7 +171,7 @@ def _compile(source: str, cohort: Cohort) -> tuple[Rule, CheckedProgram | None]:
             notices = tuple(Notice(d.phase, "error", d.message, d.line, d.column) for d in errors)
             return Rule(source, None, notices), None
 
-        program, diagnostics = check(ast, cohort.schema, boolean_reports=True)
+        program, diagnostics = check(ast, cohort.schema, boolean_reports=single_boolean)
         notices = tuple(Notice(d.phase, d.severity, d.message, d.line, d.column) for d in diagnostics)
     except RecursionError:
         notice = Notice("workbench", "error", "This rule is too deeply nested.")
@@ -131,11 +179,36 @@ def _compile(source: str, cohort: Cohort) -> tuple[Rule, CheckedProgram | None]:
 
     if program is None:
         return Rule(source, None, notices), None
-    if len(program.reports) != 1:
+    if single_boolean and len(program.reports) != 1:
         notice = Notice("workbench", "error", "Each rule must declare exactly one Boolean report.")
         return Rule(source, None, (*notices, notice)), None
+    if not program.reports:
+        notice = Notice("workbench", "error", "Add a report statement naming what the rule outputs.")
+        return Rule(source, None, (*notices, notice)), None
     assumptions = tuple((item.name.text, item.value.value) for item in program.assumptions)
-    return Rule(source, program.reports[0].text, notices, assumptions, program.boolean_definitions), program
+    onsets = {onset.name.text for onset in program.onsets}
+    kinds = tuple(
+        (name.text, "time" if name.text in onsets else
+         "bool" if name.text in program.boolean_definitions else "num")
+        for name in program.reports
+    )
+    return Rule(
+        source, program.reports[0].text, notices, assumptions, program.boolean_definitions, kinds,
+        header=_header_text(program.header),
+    ), program
+
+
+def _header_text(header) -> str:
+    if header is None:
+        return ""
+    parts = [header.title]
+    if header.version is not None:
+        parts.append(f"version {header.version}")
+    if header.status is not None:
+        parts.append(header.status.text)
+    if header.sources:
+        parts.append("source: " + "; ".join(header.sources))
+    return " · ".join(parts)
 
 
 _BUCKETS = {
@@ -176,3 +249,75 @@ def compare(a_source: str, b_source: str, *, cohort: Cohort = SNAPSHOT) -> Compa
         counts[row.category] += 1
         rows.append(row)
     return Comparison(a, b, counts, tuple(rows), cohort)
+
+
+RUN_PRESETS = {
+    SNAPSHOT.path: "sirs.cql", TIMED.path: "sirs_windowed.cql", "/mimic": "sirs_windowed.cql",
+    ONSET.path: "sepsis3_mimic.cql", "/mimic-onset": "sepsis3_mimic.cql",
+}
+
+
+def run_preset(cohort: Cohort) -> str:
+    return (_RULES_DIR / RUN_PRESETS[cohort.path]).read_text(encoding="utf-8").rstrip()
+
+
+@dataclass(frozen=True, slots=True)
+class RunRow:
+    stay: str
+    inputs: Mapping[str, Scalar]
+    reports: Mapping[str, ReportValue]
+    details: Mapping[str, Scalar]
+    anchors: Mapping[str, datetime]
+    series: Mapping[str, tuple[TimedValue, ...]]
+    windows: tuple[WindowEvidence, ...]
+    onsets: tuple[OnsetEvidence, ...]
+
+    def category(self, kind: str) -> str:
+        """Group a stay by its first report, as the stay filter shows it."""
+        value = next(iter(self.reports.values()))
+        if value is None:
+            return "Unknown"
+        if kind == "bool":
+            return "Flagged" if value else "Not flagged"
+        return "Onset found" if kind == "time" else "Known"
+
+
+@dataclass(frozen=True, slots=True)
+class Run:
+    rule: Rule
+    rows: tuple[RunRow, ...]
+    cohort: Cohort = SNAPSHOT
+
+    @property
+    def counts(self) -> dict[str, int]:
+        if not self.rows:
+            return {}
+        _, kind = self.rule.report_kinds[0]
+        labels = {"bool": ("Flagged", "Not flagged"), "time": ("Onset found",), "num": ("Known",)}[kind]
+        counts = dict.fromkeys((*labels, "Unknown"), 0)
+        for row in self.rows:
+            counts[row.category(kind)] += 1
+        return counts
+
+
+def run(source: str, *, cohort: Cohort = SNAPSHOT) -> Run:
+    """Evaluate one rule with any number of Boolean, numeric or onset reports."""
+    rule, program = _compile(source, cohort, single_boolean=False)
+    if program is None:
+        return Run(rule, (), cohort)
+    try:
+        results = evaluate(program, cohort.stays, trace_windows=cohort.timed, trace_onsets=cohort.onset)
+    except WindowBoundError as error:
+        notice = Notice("evaluation", "error", str(error), error.location.line, error.location.column)
+        return Run(Rule(rule.source, rule.report, (*rule.diagnostics, notice)), (), cohort)
+    except RecursionError:
+        notice = Notice("workbench", "error", "This rule is too deeply nested to evaluate.")
+        return Run(Rule(rule.source, rule.report, (*rule.diagnostics, notice)), (), cohort)
+    rows = tuple(
+        RunRow(
+            stay.stay, dict(stay.values), result.reports, result.sub_rules, dict(stay.anchors),
+            {name: tuple(points) for name, points in stay.series.items()}, result.windows, result.onsets,
+        )
+        for stay, result in zip(cohort.stays, results, strict=True)
+    )
+    return Run(rule, rows, cohort)

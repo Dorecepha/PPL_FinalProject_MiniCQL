@@ -32,7 +32,7 @@ def _expression(expr: Expr, minimum: int = 0) -> str:
         case Name():
             return expr.text
         case NumberLiteral():
-            return f"{expr.value:f}"
+            return f"{expr.value:f}" + (f" {_quote(expr.unit, chr(39))}" if expr.unit else "")
         case BooleanLiteral():
             return "true" if expr.value else "false"
         case Binary():
@@ -62,9 +62,31 @@ def _band(band: ScoreBand) -> str:
     return f"    {interval} -> {_expression(band.points)}"
 
 
+def _quote(text: str, preferred: str = '"') -> str:
+    quote = preferred if preferred not in text else ("'" if preferred == '"' else '"')
+    return f"{quote}{text}{quote}"
+
+
+def _header(header) -> str:
+    line = f"rule {_quote(header.title)}"
+    if header.version is not None:
+        line += f" version {_quote(header.version)}"
+    if header.status is not None:
+        line += f" status {header.status.text}"
+    return line + "".join(f" source {_quote(source)}" for source in header.sources)
+
+
+def _example(example) -> str:
+    label = f" {_quote(example.label)}" if example.label is not None else ""
+    bindings = ", ".join(f"{name.text} = {_expression(value)}" for name, value in example.bindings)
+    expected = "unknown" if example.expected is None else _expression(example.expected)
+    return f"example{label}: {bindings + ' ' if bindings else ''}expect {example.target.text} = {expected}"
+
+
 def format_program(program: Program) -> str:
     """Print the AST without original comments, whitespace, or source locations."""
-    lines = [
+    lines = [_header(program.header)] if program.header is not None else []
+    lines += [
         f"assume {item.name.text} = {_expression(item.value)}"
         for item in program.assumptions
     ]
@@ -85,4 +107,5 @@ def format_program(program: Program) -> str:
         lines.append(line)
     if program.reports:
         lines.append(f"report {', '.join(item.text for item in program.reports)}")
+    lines.extend(map(_example, program.examples))
     return "\n".join(lines) + "\n"

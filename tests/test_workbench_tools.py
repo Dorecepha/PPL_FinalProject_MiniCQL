@@ -47,9 +47,9 @@ def test_http_workbench_runs_checks_inspects_edits_and_opens_a_loaded_demo():
             assert "12:34:56 UTC" not in page
             assert "Window selections" in page
             with urlopen(base + "/checks", timeout=5) as response:
-                assert "11 of 11 cases passed" in response.read().decode()
+                assert "16 of 16 cases passed" in response.read().decode()
             form = urlencode({
-                "a": "define example: 5\nreport example",
+                "a": "define points: 5\nreport points",
                 "b": "define other: true\nreport other",
                 "inspect": "a",
             })

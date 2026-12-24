@@ -9,8 +9,8 @@ from antlr4 import ParseTreeVisitor
 
 from engine.ast import (
     Aggregate, Assumption, BandScore, Binary, BooleanLiteral, Default, Definition, Location,
-    MissingTest, Name, Negation, NumberLiteral, NumericReduction, Onset, OnsetWindow, Program,
-    ScoreBand, Threshold, TimeBound,
+    Example, MissingTest, Name, Negation, NumberLiteral, NumericReduction, Onset, OnsetWindow, Program,
+    RuleHeader, ScoreBand, Threshold, TimeBound,
 )
 
 if TYPE_CHECKING:
@@ -29,12 +29,18 @@ def _number(node) -> NumberLiteral:
     return NumberLiteral(Decimal(node.getText()), _location(node.symbol))
 
 
+def _text(node) -> str:
+    """The text of a quoted STRING token, without its quotes."""
+    return node.getText()[1:-1]
+
+
 class _AstBuilder(ParseTreeVisitor):
     def visitProgram(self, ctx):
         definitions = []
         reports = []
         assumptions = []
         onsets = []
+        examples = []
         for statement in ctx.statement():
             if statement.define() is not None:
                 definitions.append(self.visit(statement.define()))
@@ -44,9 +50,42 @@ class _AstBuilder(ParseTreeVisitor):
                 assumptions.append(self.visit(statement.assumption()))
             elif statement.onset() is not None:
                 onsets.append(self.visit(statement.onset()))
+            elif statement.example() is not None:
+                examples.append(self.visit(statement.example()))
             else:
                 reports.extend(_name(node) for node in statement.report().ID())
-        return Program(tuple(definitions), tuple(reports), tuple(assumptions), tuple(onsets))
+        header = self.visit(ctx.header()) if ctx.header() is not None else None
+        return Program(
+            tuple(definitions), tuple(reports), tuple(assumptions), tuple(onsets), header, tuple(examples),
+        )
+
+    def visitHeader(self, ctx):
+        strings = ctx.STRING()
+        version, sources = None, strings[1:]
+        if ctx.VERSION() is not None and ctx.NUM() is not None:
+            version = ctx.NUM().getText()
+        elif ctx.VERSION() is not None:
+            version, sources = _text(strings[1]), strings[2:]
+        status = _name(ctx.ID()) if ctx.ID() is not None else None
+        return RuleHeader(_text(strings[0]), version, status, tuple(map(_text, sources)), _location(ctx.start))
+
+    def visitExample(self, ctx):
+        label = _text(ctx.STRING()) if ctx.STRING() is not None else None
+        bindings = tuple((_name(item.ID()), self.visitBindingValue(item)) for item in ctx.binding())
+        expected = ctx.expected()
+        if expected.UNKNOWN() is not None:
+            value = None
+        elif expected.signedNumber() is not None:
+            value = NumberLiteral(self.visit(expected.signedNumber()), _location(expected.start))
+        else:
+            value = BooleanLiteral(expected.TRUE() is not None, _location(expected.start))
+        return Example(label, bindings, _name(ctx.ID()), value, _location(ctx.start))
+
+    def visitBindingValue(self, ctx):
+        if ctx.signedNumber() is not None:
+            unit = _text(ctx.STRING()) if ctx.STRING() is not None else None
+            return NumberLiteral(self.visit(ctx.signedNumber()), _location(ctx.signedNumber().start), unit)
+        return BooleanLiteral(ctx.TRUE() is not None, _location(ctx.start))
 
     def visitAssumption(self, ctx):
         constant = ctx.constant()
@@ -140,7 +179,12 @@ class _AstBuilder(ParseTreeVisitor):
             return self.visit(ctx.aggregate())
         if ctx.numericReduction() is not None:
             return self.visit(ctx.numericReduction())
-        return _number(ctx.NUM()) if ctx.NUM() is not None else _name(ctx.ID())
+        if ctx.NUM() is None:
+            return _name(ctx.ID())
+        number = _number(ctx.NUM())
+        if ctx.STRING() is None:
+            return number
+        return NumberLiteral(number.value, number.location, _text(ctx.STRING()))
 
     def visitMissingTest(self, ctx):
         return MissingTest(_name(ctx.ID()), ctx.NOT() is not None, _location(ctx.IS().symbol))

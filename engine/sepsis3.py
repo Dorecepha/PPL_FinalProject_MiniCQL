@@ -97,22 +97,24 @@ def score_sofa_hours(patient: str, stay: str, hours: Iterable[SofaHour]) -> list
     ]
 
 
-def evaluate_sepsis3(
+SEPSIS3_SCHEMA = (
+    ("suspected_infection", Input("bool")), ("sofa_24h", Input("num")),
+    ("suspicion_time", Input("time")), ("antibiotic_time", Input("time")),
+    ("culture_time", Input("time")), ("sofa_time", Input("time")),
+)
+
+
+def sepsis3_candidates(
     patient: str, stay: str, hours: Iterable[SofaHour], suspicions: Iterable[InfectionEpisode],
     *, first_icu_hour: datetime,
-) -> StayResult:
-    """Evaluate reference-style onset for one stay given paired infection episodes."""
-    program = _load_rule("sepsis3_mimic.cql", (
-        ("suspected_infection", Input("bool")), ("sofa_24h", Input("num")),
-        ("suspicion_time", Input("time")), ("antibiotic_time", Input("time")),
-        ("culture_time", Input("time")), ("sofa_time", Input("time")),
-    ))
+) -> tuple[Candidate, ...]:
+    """Pair every eligible rolling SOFA hour with every supplied infection episode."""
     first = _comparison_time(first_icu_hour)
     eligible_hours = [
         score for score in score_sofa_hours(patient, stay, hours)
         if _comparison_time(score.end) >= first
     ]
-    candidates = tuple(
+    return tuple(
         Candidate(
             {"suspected_infection": episode.suspected, "sofa_24h": score.total},
             {"suspicion_time": episode.suspicion_time, "antibiotic_time": episode.antibiotic_time,
@@ -121,5 +123,14 @@ def evaluate_sepsis3(
         for episode in suspicions
         for score in eligible_hours
     )
+
+
+def evaluate_sepsis3(
+    patient: str, stay: str, hours: Iterable[SofaHour], suspicions: Iterable[InfectionEpisode],
+    *, first_icu_hour: datetime,
+) -> StayResult:
+    """Evaluate reference-style onset for one stay given paired infection episodes."""
+    program = _load_rule("sepsis3_mimic.cql", SEPSIS3_SCHEMA)
+    candidates = sepsis3_candidates(patient, stay, hours, suspicions, first_icu_hour=first_icu_hour)
     result, = evaluate(program, [Stay(patient, stay, {}, candidates=candidates)], "mimic")
     return result

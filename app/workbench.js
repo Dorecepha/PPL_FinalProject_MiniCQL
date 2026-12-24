@@ -105,7 +105,7 @@ for (const editor of editors) {
     const url = URL.createObjectURL(source);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "rule-" + editor.id + ".cql";
+    link.download = editor.dataset.downloadName || "rule-" + editor.id + ".cql";
     document.body.append(link);
     link.click();
     link.remove();
@@ -141,7 +141,7 @@ if (stayFilter) {
       const row = cell.closest("tr");
       const button = row.querySelector(".evidence-toggle");
       const evidence = document.getElementById(button.getAttribute("aria-controls"));
-      row.hidden = select.value !== "" && cell.textContent !== select.value;
+      row.hidden = select.value !== "" && (cell.dataset.category ?? cell.textContent) !== select.value;
       evidence.hidden = row.hidden || button.getAttribute("aria-expanded") !== "true";
       if (!row.hidden) visible++;
     }

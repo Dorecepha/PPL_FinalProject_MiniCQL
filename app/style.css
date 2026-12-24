@@ -123,6 +123,18 @@ tbody th { white-space: nowrap; }
 .inspection summary { color: var(--accent); font-weight: 650; }
 .inspection pre { overflow: auto; max-height: 24rem; padding: 10px; background: var(--canvas); }
 
+.mode-nav { display: flex; gap: 4px; margin-right: auto; margin-left: 18px; letter-spacing: normal; font-size: .95rem; }
+.mode-nav a { padding: 7px 9px; border-radius: 5px; text-underline-offset: 3px; }
+.mode-nav [aria-current] { background: var(--accent); color: #fff; font-weight: 650; }
+.editors.single { grid-template-columns: minmax(0, 1fr); }
+.mode-note { margin-top: 10px; font-size: .9rem; }
+.onset-detail { grid-column: 1 / -1; }
+.onset-evidence { margin-top: 8px; }
+.onset-evidence summary { color: var(--accent); font-weight: 650; }
+.onset-evidence table { background: #fff; }
+.candidate-note { margin: 6px 0; font-size: .85rem; }
+tr.selected td { background: #dcefe7; font-weight: 650; }
+
 @media (max-width: 640px) {
   .shell { width: calc(100% - 24px); }
   main { padding-top: 20px; }

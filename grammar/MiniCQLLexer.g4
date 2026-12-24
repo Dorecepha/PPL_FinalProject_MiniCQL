@@ -1,9 +1,3 @@
-// MiniCQL lexer. Owner: Teammate 1.
-// Starting sketch of the core tokens from the build guide (stage 4), so the
-// toolchain and CI have something real to compile. Replace freely in a PR.
-// Instructor's style: one constant per rule, no quoted constants in parser rules.
-// Open question (ask the instructor, then record a decision): keywords are listed
-// before ID, and >= vs > relies on longest match.
 lexer grammar MiniCQLLexer;
 
 DEFINE  : 'define' ;
@@ -35,6 +29,13 @@ WHEN     : 'when' ;
 ORDERED  : 'ordered' ;
 BY       : 'by' ;
 RETURN   : 'return' ;
+RULE     : 'rule' ;
+VERSION  : 'version' ;
+STATUS   : 'status' ;
+SOURCE   : 'source' ;
+EXAMPLE  : 'example' ;
+EXPECT   : 'expect' ;
+UNKNOWN  : 'unknown' ;
 
 GE      : '>=' ;
 LE      : '<=' ;
@@ -54,6 +55,8 @@ MINUS    : '-' ;
 ARROW    : '->' ;
 
 NUM     : [0-9]+ ('.' [0-9]+)? ;
+// Quoted text: a unit after a number ('°C') or a rule header value ("Bone 1992").
+STRING  : '\'' ~['\r\n]* '\'' | '"' ~["\r\n]* '"' ;
 ID      : [a-zA-Z] [a-zA-Z0-9_]* ;
 
 COMMENT : '//' ~[\r\n]* -> skip ;

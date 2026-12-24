@@ -14,7 +14,7 @@ in PowerShell. Keep the terminal open. Stop it with Ctrl+C.
 
 Open [Snapshot](http://127.0.0.1:8000/) and [Timed](http://127.0.0.1:8000/timed)
 in separate tabs. Check that [Preset checks](http://127.0.0.1:8000/checks)
-shows **11 of 11**. The main walkthrough needs no downloaded patient data.
+shows **16 of 16**. The main walkthrough needs no downloaded patient data.
 Keep [the Rule B file](demo/sirs_default_false.cql) ready to open.
 
 ## 0:00–0:40 · Ask for a prediction
@@ -71,6 +71,24 @@ semantics or the comparison with reference SQL?” If time permits, ask
 whether the instructor accepts the keyword and identifier overlap strategy
 in [decision 0013](../decisions/0013-keyword-id-overlap.md).
 
+## Optional · Show how mistakes are caught
+
+On **Run one rule**, select **Open file** and load `docs/demo/misinput_warnings.cql`.
+Each of the three mistakes is valid MiniCQL, yet each gets a warning: a
+Fahrenheit threshold, `and` instead of `or`, and a side of `or` that adds
+nothing. Then change `define` to `defin` and run: the syntax error suggests
+`define`. Change `temp` to `tmep`: the checker suggests `temp`.
+
+## Optional · Show onset
+
+Select **Run one rule**, then **Onset**. View **onset-02**: the selected
+candidate is a SOFA check at 2026-01-03 08:00, 26 hours *before* the
+suspicion of infection, which the 48-hour window allows. Change
+`suspicion_time - 48 hours` to `suspicion_time - 24 hours` and select
+**Run rule**. The onset moves to 2026-01-04 12:00. Change
+`assume baseline_sofa = 0` to `1` to show onset-04 becoming Unknown.
+Each number is a hidden choice in the reference SQL, written down here.
+
 ## Optional evidence if asked
 
 If the [demo cache](../data/README.md#sirs-demo-slice) is ready, start with
@@ -78,7 +96,8 @@ If the [demo cache](../data/README.md#sirs-demo-slice) is ready, start with
 For the built-in time windows, **Only A** isolates 3 of 140 stays.
 The other categories are 117 both flagged and 20 unknown. This compares
 two windows. The [SQL agreement study](../evidence/README.md#p7-comparison-results)
-compares the same window across implementations. Neither establishes clinical
+compares the same window across implementations. On the Run page,
+**MIMIC-IV Sepsis-3** finds the same 62 onsets as the reference SQL. Neither establishes clinical
 accuracy. The AI pilot collected no clinician responses.
 
 Use the [feedback checklist](feedback-checklist.md) to capture decisions.
