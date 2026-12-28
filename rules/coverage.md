@@ -33,7 +33,7 @@ detail to check (the primary sources disagree with each other — HC-8).
 | `scr` | band score (value → points) and the sum of such scores | `score sofa_renal: 1.2-1.9 -> 1, ...` |
 | `erl` | earliest time a rule becomes true, with an explicit tie-break order | `earliest t where ... ordered by ...` |
 | `dft` | `default` / `is missing` — treating an absent value as something | `default false` |
-| `asm` | declared assumption, recorded in the rule file, not computed | `assume baseline sofa = 0` |
+| `asm` | Context, assumption or limitation to document. Only a typed constant corresponds directly to an executable `assume`. | `assume baseline_sofa = 0` |
 
 ## 2. Coverage
 
@@ -71,7 +71,7 @@ mimic-code (the `mimic` rule variant). Blank = not needed.
 | Window start open for vitals, closed for GCS | | | | | | | ○ | ○ | | | | | §8; HC-17 |
 | Missing component counted as 0 | | | | | | | | | | | ○ | | §8; HC-1 |
 | Missing GCS subscores filled to normal, carried forward 6 h | | | | | | | ○ | | | | ○ | | §8; HC-18 |
-| GCS set to 15 during intubation or sedation | | | | | | | | | | | ○ | ○ | §8; HC-19 |
+| Airway-coded GCS imputation | | | | | | | | | | | ○ | ○ | §8, HC-19 |
 | Suspected infection as a precondition | | | ● | | | | | | | | | ● | §6; HC-20 |
 | Score emitted as 0–3, threshold left to the caller | | | | | | | | | ○ | | | | §8; HC-21 |
 | Scored inside the ICU, where both papers advise against it | | | | | | | | | | | | ○ | §6; HC-20 |
@@ -95,34 +95,25 @@ mimic-code (the `mimic` rule variant). Blank = not needed.
 | Window: SOFA end time −48 h to +24 h of suspicion | | | | | | | ● | | | | | | §8; HC-6 |
 | Effective data window reaches −72 h | | | | | | ○ | ○ | | | | | | §8; HC-26 |
 | Hour bins, left-open and right-closed | | | | | | | | ○ | | | | | §8; HC-25 |
-| 24 h window ramps up over the first 23 hours | | | | | | ○ | ○ | ○ | | | | | §8; HC-24 |
+| Pre-admission grid and early rolling frames | | | | | | ○ | ○ | ○ | | | | | §8, HC-24 |
 | Baseline SOFA assumed zero | ● | | | | | | | | | | | ● | §7 W2; HC-5, HC-22 |
 | Absolute level substituted for an acute change | | | | | | | | | | | | ○ | §8; HC-22 |
 | Missing system score counted as 0 | | | | | | | | | | | ○ | | §8; HC-1 |
-| Negative result represented by no row | | | | | | | | | | | ○ | ○ | §8; HC-23 |
+| External row suppression | | | | | | | | | | | | ○ | §8, HC-23, Rule 10 |
 | Date-only culture timed at midnight | | | | | | | | ○ | | ○ | ○ | | §8; HC-27 |
 | Antibiotics copied to every stay in the hospitalization | | | | | | | | | | | | ○ | §8; HC-28 |
 | GCS actual vs assumed under sedation | | | | | | | | | | | | ● | §7 W3; HC-29 |
 | Restricted to the ICU | | | | | | | | | | | | ○ | §8; HC-32 |
 | "Consequent to the infection" — attribution | | | | | | | | | | | | ● | §7 W4 — see §3 |
 
-### Totals
+### How to read the matrix
 
-Counted from the three tables above (14 + 12 + 25 = 51 component rows):
-
-| | cmp | or | and | not | k of | agg | win | bin | scr | erl | dft | asm |
-| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| SIRS | 4 | 4 | 0 | **0** | 1 | 2 | 3 | 0 | 0 | **0** | 3 | 3 |
-| qSOFA | 3 | 0 | 1 | **0** | 1 | 1 | 3 | 1 | 1 | **0** | 3 | 4 |
-| Sepsis-3 | 8 | 2 | 2 | **0** | **0** | 3 | 5 | 3 | 8 | 3 | 3 | 10 |
-| **Total** | **15** | **6** | **3** | **0** | **2** | **6** | **11** | **4** | **9** | **3** | **9** | **17** |
-| of which from a paper (`●`) | 15 | 5 | 3 | 0 | 2 | 1 | 4 | 0 | 8 | 2 | 0 | 10 |
-| of which `mimic` only (`○`) | 0 | 1 | 0 | 0 | 0 | 5 | 7 | 4 | 1 | 1 | 9 | 7 |
-
-Every construct except `not` and `erl` is earned by at least two criteria. `erl` is earned
-by Sepsis-3 alone, which is the whole justification for it (§4). `not` is earned by none,
-and `k of` is earned by SIRS and qSOFA but **not** by Sepsis-3 — SOFA's unequal weights are
-why `scr` exists and why `k of` cannot be stretched to cover it.
+The rows group requirements by clinical component. For example, a single
+temperature row can involve two comparisons, while a single GCS input can
+depend on several upstream choices. A mark records relevance to a component.
+Counting marks cannot establish operator frequency or rank assumptions against
+comparisons. The `asm` column includes documentation and supplied context.
+Executable declarations are a narrower category under Rule 10.
 
 ## 3. Out of reach
 
@@ -137,8 +128,8 @@ criterion, so a reader can see what the rule does not say.
 | "Severe clinical insults" | SIRS | Describes context, not a measurable condition | sirs.md §7 V7 |
 | "Altered mentation" as clinical judgement rather than a GCS cutoff | qSOFA | The task force's wording says the proxy *is* the point; any cutoff is a choice | qsofa.md §7 V2; HC-8 |
 | Mentation relative to the patient's own baseline | qSOFA | "Altered" presupposes a prior state that is not recorded | qsofa.md §7 V3 |
-| Baseline SOFA before the record starts | Sepsis-3 | No pre-encounter SOFA. Handled as a declared assumption, not computed | sepsis3.md §7 W2; HC-5, HC-22 |
-| GCS actual vs assumed under sedation | Sepsis-3 | **Vincent 1996 p. 710 names the ambiguity and declines to resolve it**, asking for both readings. One number cannot carry both | sepsis3.md §7 W3; HC-29 |
+| Pre-infection baseline SOFA | Sepsis-3 | The reference assumes zero. The paper-style predicate accepts a supplied baseline. | sepsis3.md §7 W2, HC-22 |
+| Observed or estimated GCS | Sepsis-3 | Vincent discusses both without specifying how to combine them. | sepsis3.md §7 W3, HC-29 |
 | "Consequent to the infection" — causal attribution | Sepsis-3 | Causation between infection and organ dysfunction needs judgement | sepsis3.md §7 W4 |
 | Cardiovascular score depends on treatment given | Sepsis-3 | The authors flag it themselves: the score measures the clinician's response as well as the patient | sepsis3.md §7 W7 |
 | Urine output values between 500 and normal | Sepsis-3 | Table 1 has no band for them, so a measured value cannot be scored | sepsis3.md §7 W9 |
@@ -152,67 +143,22 @@ cannot show, and each reason is checkable.
 | Construct | Corpus ticks | Why it stays |
 | --- | :-: | --- |
 | `not` | **0** | Required for Kleene completeness, which decision 0001 fixes against the CQL 2.0.0 tables, and required by evidence check **P3**: the property that `x or not x` can be unknown is what distinguishes three-valued logic from boolean logic, and it cannot be stated without `not`. Cutting `not` would make P1 and P3 unwritable |
-| `is missing` | **0 as a paper requirement** | No primary definition mentions missing data at all — that absence is the project's subject. `is missing` is needed to *write down* HC-1 and HC-2 explicitly, and it is the monotonicity counterexample the stage-3 proof sketch and P2 both require (`x is missing` turns T → F when x is filled in) |
+| `is missing` | Language support | Allows explicit checks for absent measurements and illustrates a failure of refinement under input completion. |
 | `default` on a **numeric** input | ○ only | Earned only by `mimic` variants (HC-18, HC-31), never by a paper. Kept because mimic mode must be expressible as rule overrides rather than a second language |
 
-No other construct in the grammar sketch is unearned. Conversely, four constructs the corpus
-**does** force were not in the plan doc's candidate list and must be added to the semantics:
+The following concerns also influenced the design.
 
 | Construct | Forced by | Cites |
 | --- | --- | --- |
 | Explicit window-end inclusivity, and hour-bin boundaries as separate syntax | mimic-code uses both conventions, inconsistently, inside one score | HC-17, HC-25 |
 | An explicit `ordered by` tie-break on `earliest` | `earliest` is not well defined without one; `sepsis3.sql` needs a four-key order | HC-7 |
-| A declared `assume` form, checked and reported | Baseline zero, mentation threshold, ignored exclusions — eight rows in §3 depend on it | HC-5, HC-8, HC-15, HC-22, HC-29 |
-| A statement about whether an absent result is unknown | Three criteria use three conventions for "no" | HC-23 |
+| Checked `assume` declaration | Explicit reference baseline | HC-5, HC-22 |
+| External projection | Numeric score or omitted onset row | HC-23 |
 
-## 5. What this means for the language
+## 5. What the examples establish
 
-- **The core is confirmed.** `cmp`, `or`, `and`, `k of` are earned by the papers themselves,
-  with no implementation input. They can be built now, as decision 0001 allows.
-- **`scr` (band scores and sums) is earned by exactly one criterion**, Sepsis-3, and cannot
-  be reduced to `k of` because SOFA's weights are unequal. It is the single largest addition
-  to the language and the whole reason stage 3 cannot be skipped.
-- **`erl` is earned by exactly one criterion** too, and only because Sepsis-3's answer is a
-  *time* rather than a truth value. It is the strongest argument for `earliest` being a
-  statement rather than an expression — see `sepsis3.md` §11 item 3.
-- **Time comes from implementations, not from papers.** `win` has 11 ticks of which 7 are
-  `○`, `agg` has 6 of which 5 are `○`, and `bin` has 4, **all** `○`. Of the three criteria,
-  only Sepsis-3's window is stated in a source at all, and even there it is the *study's*
-  window (Seymour p. 763), not the bedside definition's. Every other window in the corpus
-  was invented by an implementer.
-- **`dft` has 9 ticks and not one is `●`.** No primary definition says what to do with
-  missing data. The entire construct exists to make `mimic-code`'s answer sayable out loud.
-- **`asm` is the most-ticked construct in the corpus: 17, ahead of `cmp` at 15, and more
-  than `k of`, `scr` and `erl` combined (14).** The corpus needs the ability to say "this
-  rule does not capture X" more often than it needs any scoring construct, and more often
-  than it needs comparisons. A language for clinical criteria that cannot declare its own
-  omissions would miss most of what the sources actually leave open.
-
-## 6. How much to trust these counts
-
-**The counts are a formalisation of one person's judgment, not a measurement.** Whoever
-built this table chose both the component rows and the ticks, so the totals can be moved by
-defensible alternative choices: splitting a row in two, merging two mimic-only rows,
-or arguing a `○` either way. The 17-vs-15 ordering of `asm` and `cmp` is close enough that
-it should **not** be quoted as a result in the report without saying who constructed it and
-how.
-
-What survives that caveat, because it does not depend on close margins:
-
-- `not` has **zero** ticks. No row-counting dispute changes that.
-- `scr` and `erl` are earned by **one criterion each**, and `k of` cannot express SOFA at
-  any tick count, because the weights are unequal.
-- `dft` has **no `●` ticks at all** — no primary definition says anything about missing
-  data. That is a qualitative fact, not a margin.
-- Time constructs are overwhelmingly `○`: 16 of 21 ticks across `win`, `agg` and `bin`, and
-  all four `bin` ticks.
-
-The directional claim — that declaring omissions and pinning down time matter more to this
-corpus than scoring machinery does — holds across any reasonable recount. The specific
-numbers should be presented as what they are.
-
-That reading is also what the denominator audit in `semantics/hidden_choices.md` supports
-independently: where the published definitions state a number, the implementations match it
-41 times out of 42. The problem is concentrated in what the definitions leave unsaid, which
-is why `asm` and the time constructs dominate this table, and why 10 of the 17 `asm` ticks
-are `●` — the papers themselves leave that much undeclared.
+SIRS and qSOFA use a threshold count. SOFA adds unequal component scores.
+The reference Sepsis-3 variant selects an onset time while the paper-style
+predicate returns a Boolean. The [corpus](core/) shows the executable forms.
+A source may specify timing, as in the catecholamine duration footnote,
+while leaving an extraction method open. See the [source comparisons](../semantics/hidden_choices.md).

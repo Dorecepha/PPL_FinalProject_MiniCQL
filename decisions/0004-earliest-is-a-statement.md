@@ -4,37 +4,26 @@ Status: accepted (2026-11-30)
 
 ## Decision
 
-`earliest` is a **statement**, not an expression, and it must carry an explicit tie-break
-order. It binds a name to a *time*, which no other construct in MiniCQL produces.
-
-Provisional syntax; the rule is fixed in `semantics/semantics.md` (stage 3):
+Rule 9 binds a reportable time with an explicit candidate order. The
+[reference onset](../rules/core/sepsis3_mimic.cql) uses
 
 ```
-onset sepsis3_onset: earliest time when sepsis3
-  ordered by suspected_infection_time, antibiotic_time, culture_time, sofa_end_time
+onset sepsis3_onset: earliest time when qualifies
+    at sofa_time within [suspicion_time - 48 hours, suspicion_time + 24 hours]
+    ordered by suspicion_time, antibiotic_time, culture_time, sofa_time return sofa_time
 ```
 
-The checker rejects `earliest` anywhere an expression is expected, so it cannot appear
-inside `and`, `or`, `not`, a comparison or `at least k of`. `ordered by` is mandatory, not
-optional.
+Keys must be available in the checked context and preserve source precision.
+A true predicate and known primary time are required. Unknown secondary keys
+follow known values. The default report is the primary time. A different
+reported time must be the last key. No eligible candidate yields unknown.
 
 ## Why
 
-The expression language has exactly two types, `bool` and `num` (stage 5's checker). A time
-is neither. Making `earliest` an expression would add a third type to every rule in the
-language in order to serve one construct used by one criterion, and would raise questions
-with no answer in the corpus — what does `earliest ... and temp > 38` mean?
-
-A statement form keeps the type discipline, keeps the checker simple, and makes the one
-place a time appears obvious to a reader.
-
-`ordered by` is required because **`earliest` is not well defined without it.** `sepsis3.sql`
-needs a four-key order (`suspected_infection_time, antibiotic_time, culture_time, endtime` —
-`semantics/hidden_choices.md` HC-7), and two of those keys can be imputed values: a
-date-only culture is timed at midnight (HC-27). An implicit tie-break would silently pick
-one of several defensible onsets and hide the fact that a choice was made. Making the order
-mandatory means a rule that computes an onset has to say how it breaks ties, which is the
-same discipline decision 0001 applies everywhere else.
+The onset is a timestamp, so it cannot serve as a Boolean operand. An
+explicit order also makes the difference between selecting and reporting
+visible. The earliest qualifying suspicion can select a SOFA endpoint up to
+48 hours earlier (HC-36).
 
 ## Alternatives considered
 

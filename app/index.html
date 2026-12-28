@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title_prefix}Definition workbench · MiniCQL</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/workbench.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell bar-content">
+      <strong>MiniCQL</strong>
+      <nav class="mode-nav" aria-label="Mode">$mode_links</nav>
+      <nav class="cohort-nav" aria-label="Cohort">$cohort_links</nav>
+    </div>
+  </header>
+  <main class="shell">
+    <header class="intro">
+      <h1>Definition workbench</h1>
+      <p>$cohort_description</p>
+    </header>
+    <section aria-labelledby="rules-title">
+      <h2 id="rules-title" class="visually-hidden">Rule definitions</h2>
+      <form id="rule-form" method="post" action="$cohort_path">
+        <div class="editors">
+          <div class="editor">
+            <div class="editor-header">
+              <label for="a">Rule A</label>
+              <div class="file-actions">
+                <button type="button" class="open-file" aria-label="Open file for Rule A" aria-describedby="a-file-status" hidden>Open file</button>
+                <button type="button" class="download-rule" aria-label="Download rule for Rule A" hidden>Download rule</button>
+              </div>
+              <input id="a-file" type="file" accept=".cql" hidden>
+            </div>
+            <p id="a-file-status" class="file-status" role="status"></p>
+            <textarea id="a" name="a" maxlength="$limit" spellcheck="false"$a_attrs>
+$a_source</textarea>
+            $a_notices
+          </div>
+          <div class="editor">
+            <div class="editor-header">
+              <label for="b">Rule B</label>
+              <div class="file-actions">
+                <button type="button" class="open-file" aria-label="Open file for Rule B" aria-describedby="b-file-status" hidden>Open file</button>
+                <button type="button" class="download-rule" aria-label="Download rule for Rule B" hidden>Download rule</button>
+              </div>
+              <input id="b-file" type="file" accept=".cql" hidden>
+            </div>
+            <p id="b-file-status" class="file-status" role="status"></p>
+            <textarea id="b" name="b" maxlength="$limit" spellcheck="false"$b_attrs>
+$b_source</textarea>
+            $b_notices
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit">Run comparison</button>
+          <button type="submit" class="secondary" name="inspect" value="a">Inspect Rule A</button>
+          <button type="submit" class="secondary" name="inspect" value="b">Inspect Rule B</button>
+          <a href="$cohort_path">Reset examples</a>
+          <a href="/checks">Preset checks</a>
+          <p id="run-status" role="status">$run_status</p>
+        </div>
+      </form>
+      $run_errors
+      <details class="schema">
+        <summary>Available inputs</summary>
+        <ul>$schema</ul>
+      </details>
+    </section>
+    <section class="results" aria-labelledby="results-title"$inspection_attrs>
+      <h2 id="results-title"$results_focus>$results_title</h2>
+      $results
+    </section>
+  </main>
+</body>
+</html>

@@ -72,6 +72,21 @@ def test_windowed_aggregate_rejects_a_boolean_measurement():
         engine.evaluate(program, [stay])
 
 
+def test_numeric_reduction_keeps_window_evidence_and_declared_assumptions():
+    ast, diagnostics = engine.parse(
+        "assume adjustment = 2\n"
+        "define total: sum of (max hr within [a, a], adjustment)\nreport total"
+    )
+    assert diagnostics == []
+    program, _ = engine.check(ast, {"hr": engine.Input("series"), "a": engine.Input("time")})
+    assert program is not None
+    stay = engine.Stay("p", "s", {}, anchors={"a": ANCHOR}, series={"hr": [(ANCHOR, 100)]})
+    result, = engine.evaluate(program, [stay], trace_windows=True)
+    assert result.reports == {"total": 102}
+    assert result.assumptions == {"adjustment": 2}
+    assert [window.points for window in result.windows] == [((ANCHOR, 100),)]
+
+
 def test_known_window_bound_overflow_reports_a_range_error():
     ast, diagnostics = engine.parse("define peak: max hr within [a - 1 hours, a]\nreport peak")
     assert diagnostics == []

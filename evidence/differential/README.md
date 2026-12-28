@@ -55,3 +55,56 @@ respiratory or white blood cell components remain unknown under HC-2.
 Component counts can overlap within a stay. There were zero unexplained
 stays. The classifier first checks that both rules produced identical
 extrema and then applies the missing-vote and partial-input conditions.
+
+## SOFA snapshot comparison
+
+Run `python -m evidence.differential.check_sofa_snapshot` after generating
+the ANTLR parser. The runner executes the pinned SOFA query's component
+projection in DuckDB against synthetic preselected inputs, then checks
+each component and both MiniCQL snapshot totals.
+
+```text
+1188 synthetic snapshots matched all six pinned SOFA components.
+```
+
+The inputs cover each band boundary, missing values, paired respiratory
+and renal alternatives, and combined snapshots. This check exercises the
+component projection. The rolling and onset comparison below uses separate
+hourly fixtures.
+
+## Rolling SOFA and Sepsis-3 onset
+
+Run `python -m evidence.differential.check_sepsis3_synthetic` after generating
+the ANTLR parser. It executes the pinned rolling SOFA calculation and
+Sepsis-3 query in DuckDB on deterministic hourly inputs with supplied
+infection episodes.
+
+```text
+357 rolling SOFA rows matched all six component maxima and the total.
+7 synthetic stays matched Sepsis-3 row presence and onset (4 rows).
+```
+
+The cases cover prior-hour contributions, peaks across all six components,
+window boundaries, and absent reference rows. MiniCQL retains one result
+per supplied stay. The comparison projects rows with known onset.
+[Pinned SOFA SQL](https://github.com/MIT-LCP/mimic-code/blob/e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2/mimic-iv/concepts/score/sofa.sql) ·
+[Pinned Sepsis-3 SQL](https://github.com/MIT-LCP/mimic-code/blob/e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2/mimic-iv/concepts/sepsis/sepsis3.sql)
+
+### MIMIC-IV Demo 2.2 Sepsis-3 result
+
+| Check | Result |
+| --- | ---: |
+| Demo ICU stays compared | 140 |
+| Reference rows with onset | 62 |
+| MiniCQL rows with onset | 62 |
+| Stays without onset in either implementation | 78 |
+| Missing or extra evaluated stays | 0 |
+| Row presence differences | 0 |
+| Onset timestamp differences | 0 |
+
+MiniCQL and the pinned reference consume the same upstream hourly
+measurements and paired infection episodes. They calculate SOFA
+components, rolling totals, and onset independently. This is a P7
+comparison of row presence and onset timestamps. See the
+[download and run instructions](../../data/README.md#sepsis-3-demo-slice)
+and the [pinned DuckDB Sepsis-3 query](https://github.com/MIT-LCP/mimic-code/blob/e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2/mimic-iv/concepts_duckdb/sepsis/sepsis3.sql).

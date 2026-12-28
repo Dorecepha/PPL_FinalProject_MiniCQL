@@ -38,6 +38,33 @@ and use Kleene missingness. The caller supplies the cohort and snapshot
 selection. See [decision 0006](../decisions/0006-two-qsofa-mentation-rules.md)
 and the [paired execution tests](../tests/test_qsofa_corpus.py).
 
+The [SOFA coagulation component](core/sofa_coagulation.cql) scores a supplied
+platelet value using the intervals from [Singer et al., Table 1](https://jamanetwork.com/journals/jama/fullarticle/2492881).
+Its [band score tests](../tests/test_band_scores.py) cover both sides of each
+cutoff, unknown inputs, and invalid tables. The rule reports the component
+score for the supplied snapshot.
+
+The [reference SOFA snapshot](core/sofa_snapshot_mimic.cql) adds all six raw
+components and two sums for preselected inputs. The first propagates
+unknown component scores. The second uses explicit zero defaults.
+[Decision 0017](../decisions/0017-reference-sofa-snapshot.md) records the
+reference choices, and the [DuckDB snapshot check](../evidence/differential/README.md#sofa-snapshot-comparison)
+checks component scores on synthetic inputs.
+
+The [rolling SOFA rule](core/sofa_rolling_mimic.cql) computes six rolling
+component maxima on supplied, consecutive hourly labels. The
+[reference-style Sepsis-3 rule](core/sepsis3_mimic.cql) records its baseline
+assumption and selects an ordered onset from supplied infection episodes and
+ICU SOFA labels. See the
+[synthetic rolling and onset comparison](../evidence/differential/README.md#rolling-sofa-and-sepsis-3-onset).
+
+The [paper-style Sepsis-3 predicate](core/sepsis3.cql) checks a supplied
+current and baseline SOFA in a caller-established acute context with
+suspected or documented infection. Unknowns follow the numbered semantics.
+The [paired cases](../tests/test_sepsis3_paper.py) cover a flat but elevated
+baseline, a two-point increase, and missing baseline or context.
+See [decision 0027](../decisions/0027-paper-sepsis3-supplied-context.md).
+
 **Septic shock is out of scope.** Its definition requires "adequate fluid resuscitation"
 (Singer 2016 Box 3, p. 805), which no structured field records, so no rule could state it
 honestly. Recorded here and in `coverage.md` §3 so the exclusion is cited rather than

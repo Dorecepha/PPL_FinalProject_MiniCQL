@@ -81,24 +81,27 @@ def _fetch_file(url: str, destination: Path, digest: str) -> None:
         temp_path.unlink(missing_ok=True)
 
 
-def download_inputs(demo_root: Path, concept_root: Path) -> None:
-    """Cache the three public CSVs and their pinned reference SQL."""
-    for relative, digest in DEMO_FILES.items():
+def download_inputs(
+    demo_root: Path, concept_root: Path, *, demo_files=DEMO_FILES, concept_files=CONCEPT_FILES,
+) -> None:
+    """Cache public CSVs and their pinned reference SQL."""
+    for relative, digest in demo_files.items():
         _fetch_file(DEMO_URL + relative, demo_root / relative, digest)
-    for relative, digest in CONCEPT_FILES.items():
+    for relative, digest in concept_files.items():
         _fetch_file(CONCEPT_URL + relative, concept_root / relative, digest)
 
 
-def verify_demo_files(demo_root: Path) -> None:
+def verify_demo_files(demo_root: Path, *, demo_files=DEMO_FILES) -> None:
     """Verify the exact demo release before reporting certified evidence."""
-    for relative, digest in DEMO_FILES.items():
+    for relative, digest in demo_files.items():
         path = demo_root / relative
         _check_digest(path.read_bytes(), path, digest)
 
 
-def load_raw_tables(conn: DuckDBPyConnection, demo_root: Path) -> None:
-    """Load the SIRS source tables after checking that all paths exist."""
-    for _, relative, _ in _RAW_TABLES:
+def load_raw_tables(conn: DuckDBPyConnection, demo_root: Path, *, additional_tables=()) -> None:
+    """Load the shared source tables and any additional concept dependencies."""
+    tables = (*_RAW_TABLES, *additional_tables)
+    for _, relative, _ in tables:
         path = demo_root / relative
         if not path.is_file():
             raise FileNotFoundError(path)
@@ -106,7 +109,7 @@ def load_raw_tables(conn: DuckDBPyConnection, demo_root: Path) -> None:
     try:
         conn.execute("create schema if not exists mimiciv_icu")
         conn.execute("create schema if not exists mimiciv_hosp")
-        for table, relative, types in _RAW_TABLES:
+        for table, relative, types in tables:
             conn.execute(
                 f"create or replace table {table} as "
                 f"select * from read_csv(?, header=true, types={types})",
@@ -118,10 +121,10 @@ def load_raw_tables(conn: DuckDBPyConnection, demo_root: Path) -> None:
         raise
 
 
-def build_reference(conn: DuckDBPyConnection, concept_root: Path) -> None:
+def build_reference(conn: DuckDBPyConnection, concept_root: Path, *, concept_files=CONCEPT_FILES) -> None:
     """Run the upstream DuckDB concept files in dependency order."""
     queries = []
-    for relative, digest in CONCEPT_FILES.items():
+    for relative, digest in concept_files.items():
         path = concept_root / relative
         contents = path.read_bytes()
         _check_digest(contents, path, digest)
@@ -157,6 +160,10 @@ def read_sirs_stays(conn: DuckDBPyConnection) -> list[Stay]:
         for subject, time, value in conn.execute(query).fetchall():
             if time is not None and value is not None:
                 labs[subject][name].append((time, Decimal(str(value))))
+
+    for series in (*vitals.values(), *labs.values()):
+        for points in series.values():
+            points.sort(key=lambda point: point[0])
 
     return [
         Stay(str(subject), str(stay), {}, series={**vitals[stay], **labs[subject]},

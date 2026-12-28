@@ -27,7 +27,7 @@ EXPECTED_INVALID_LINES = {
     "chained_comparison.cql": 2,
     "define_missing_colon.cql": 2,
     "double_relop.cql": 2,
-    "unclosed_paren.cql": 3,
+    "unclosed_paren.cql": 2,
 }
 
 
