@@ -3,7 +3,7 @@
 Raw ANTLR messages are rewritten for rule authors: token names become plain
 words, a likely keyword typo gets a suggestion, and an error caused by a line
 that ends too early is reported at the end of that line. Only the first
-syntax error is kept, because later ones usually follow from it (decision 0031).
+syntax error is kept, because later ones usually follow from it.
 """
 import re
 from difflib import get_close_matches

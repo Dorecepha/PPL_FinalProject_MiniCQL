@@ -4,13 +4,12 @@ A small dialect of HL7 CQL for clinical screening criteria (SIRS, qSOFA, Sepsis-
 in which missing data and time windows have explicit, formally defined meaning.
 Final project for Principles of Programming Languages (IT092IU).
 
-## Run the instructor demo
+## Run the workbench
 
 After setup and parser generation, run `python -m app.server` from the
 repository root and open [MiniCQL](http://127.0.0.1:8000/). The synthetic
-examples work offline. Follow the [three-minute walkthrough](docs/instructor-demo.md)
-to demonstrate unknown values, rule inspection and time boundaries.
-The [workbench guide](app/README.md) covers the optional cached cohort.
+examples work offline. The [workbench guide](app/README.md) covers each page and
+the optional MIMIC-IV demo cohort.
 
 ## Setup (once)
 
@@ -54,21 +53,18 @@ scalar checks and reports skips for the lexer and parser suites. Keep
 | `antlr4: command not found` | The virtual environment is not active. Activate it (above) |
 | `Permission denied` on `scripts/gen_parser.sh` | Run it as `bash scripts/gen_parser.sh` |
 | Tests report missing generated lexer or parser files | Run the parser generation command above |
-| ANTLR complains about a serialized ATN version | A different ANTLR version was used. Tool and runtime must both be 4.9.2 — see `decisions/0002-antlr-4.9.2.md`, and never pass another `-v` |
+| ANTLR complains about a serialized ATN version | A different ANTLR version was used. Tool and runtime must both be 4.9.2, so never pass another `-v` |
 
 ## Layout
 
 | Folder | What lives there |
 | --- | --- |
-| `semantics/` | The formal semantics, the source of truth for everything else |
+| [`semantics/`](semantics/README.md) | The formal semantics, the source of truth for everything else |
 | `grammar/` | `MiniCQLLexer.g4` and `MiniCQLParser.g4` |
 | `engine/` | Parser wrapper, AST, checker and evaluator (Python) |
 | `data/` | Loaders and mappings for the MIMIC-IV demo (data itself is not committed) |
-| `rules/` | The corpus: criteria written in MiniCQL, plus labelled invalid programs |
-| [`evidence/`](evidence/README.md) | P1–P10 evidence matrix, reproduction commands and limits on claims |
+| [`rules/`](rules/README.md) | Criteria written in MiniCQL, small demo rules and labelled invalid programs |
+| [`evidence/`](evidence/README.md) | What was checked, how to reproduce it and the limits on claims |
 | `app/` | The workbench app |
-| `decisions/` | One decision record per design choice |
 | `scripts/` | Build scripts |
 | `tests/` | pytest suite |
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.

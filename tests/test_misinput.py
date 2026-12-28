@@ -1,4 +1,4 @@
-"""How the language answers a rule author's mistakes (decision 0031)."""
+"""How the language answers a rule author's mistakes."""
 from pathlib import Path
 
 import pytest

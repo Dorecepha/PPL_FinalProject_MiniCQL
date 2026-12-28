@@ -1,5 +1,5 @@
 // SIRS with authoring features: a provenance header, units on numbers, and
-// expected-outcome examples the checker runs (decision 0032).
+// expected-outcome examples the checker runs.
 rule "SIRS (Bone 1992)" version "1.0" status research source "Bone 1992, Chest 101:1644, Table 1"
 define Fever: temp > 38 'C' or temp < 36 'C'
 define FastHeart: hr > 90 '/min'

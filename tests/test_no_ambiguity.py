@@ -1,4 +1,4 @@
-"""Machine check for grammar ambiguity on the MiniCQL core corpus (Stage 4, step 5).
+"""Machine check for grammar ambiguity on the MiniCQL core corpus.
 
 LIMITATION (stated honestly):
 Running ANTLR's LL_EXACT_AMBIG_DETECTION over `rules/core/` only provides

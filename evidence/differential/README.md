@@ -50,8 +50,8 @@ The exported CSV from this run has SHA-256
 [Pinned DuckDB SIRS query](https://github.com/MIT-LCP/mimic-code/blob/e3e0310d9ad49dfba7947f630a55e4c7fdfa68f2/mimic-iv/concepts_duckdb/score/sirs.sql)
 
 With the same windows and inputs, default mode differs on 51 stays. Eleven
-screening flags remain unknown under HC-1, and 56 partially observed
-respiratory or white blood cell components remain unknown under HC-2.
+screening flags remain unknown, and 56 partially observed
+respiratory or white blood cell components remain unknown.
 Component counts can overlap within a stay. There were zero unexplained
 stays. The classifier first checks that both rules produced identical
 extrema and then applies the missing-vote and partial-input conditions.

@@ -1,5 +1,4 @@
 // Pinned MIMIC-IV SOFA query, scorecalc stage. Inputs are preselected scalar values.
-// See decision 0017 for band interpretations and the snapshot's scope.
 score respiration_supported from pf_supported:
     [0, 100) -> 4
     [100, 200) -> 3
