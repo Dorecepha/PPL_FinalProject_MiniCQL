@@ -7,8 +7,6 @@ Downloaded data and `.db` files are never committed (see `.gitignore`): put them
 `data/raw/`. Commit only loader code, item-ID mappings and small derived reference
 outputs such as `sirs_reference.csv`.
 
-Owner: Teammate 1.
-
 ## SIRS demo slice
 
 From the repository root, generate the ANTLR parser and run:
@@ -45,6 +43,5 @@ output events. It verifies and executes the pinned DuckDB SQL. Omit
 `--download` after populating the cache to run offline.
 
 MiniCQL receives hourly measurements before scoring and the upstream
-paired infection episodes. The [mapping decision](../decisions/0020-demo-sepsis3-mapping.md)
-describes the interface. The [Sepsis-3 result](../evidence/differential/README.md#mimic-iv-demo-22-sepsis-3-result)
+paired infection episodes. The [Sepsis-3 result](../evidence/differential/README.md#mimic-iv-demo-22-sepsis-3-result)
 covers row presence and onset across the demo ICU roster.

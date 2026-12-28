@@ -86,13 +86,11 @@ candidate, whether it qualified, and which one was selected. Try:
 - Change `suspicion_time - 48 hours` to `suspicion_time - 24 hours`.
   onset-02 moves from 2026-01-03 08:00 to 2026-01-04 12:00.
 
-See [decision 0030](../decisions/0030-onset-cohort-and-trace.md) for the
-hand-checked expected values. Preset checks include them.
+The expected onsets were checked by hand. Preset checks include them.
 
 ## Mistakes in rule text
 
-The workbench answers a rule author's mistakes in four layers
-([decision 0031](../decisions/0031-misinput-feedback.md)):
+The workbench answers a rule author's mistakes in four layers:
 
 - Syntax errors in plain words, at the line that caused them, with
   "did you mean 'define'?" for a misspelled keyword.
@@ -102,13 +100,12 @@ The workbench answers a rule author's mistakes in four layers
 - A Z3 warning when a definition can never be true, is always true, or has
   an `and`/`or` side that adds nothing, such as `temp > 38 or temp > 36`.
 
-Open `docs/demo/misinput_warnings.cql` on the Run page to see all three
+Open `rules/demo/misinput_warnings.cql` on the Run page to see all three
 warnings at once.
 
 ## Writing rules: units, examples and a header
 
-[Decision 0032](../decisions/0032-rule-authoring-features.md) adds four aids
-for rule authors. `rules/core/sirs_authored.cql` uses all of them.
+Four aids help rule authors. `rules/core/sirs_authored.cql` uses all of them.
 
 - **Units on numbers (optional).** `temp > 38 'C'` is checked against the
   input's unit. `temp > 100.4 'F'` is an error that suggests `38.0 'C'`.
@@ -122,6 +119,3 @@ for rule authors. `rules/core/sirs_authored.cql` uses all of them.
   is shown on the Run page above the results.
 - **Dependencies.** **Inspect rule** now lists what each definition reads,
   what it uses and what uses it.
-
-[docs/user-study.md](../docs/user-study.md) is a 30-minute script for testing
-the language with clinical students.

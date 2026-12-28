@@ -1,7 +1,7 @@
-// Starting sketch of the core layers from the build guide (stage 4).
+// Grammar for MiniCQL rules.
 // Precedence from loosest to tightest: default < or < and < not < atom.
 // comparison takes two operands, never a comparison, so a < b < c is a syntax error.
-// Windowed extrema use exact timestamps and explicit interval delimparters.
+// Windowed extrema use exact timestamps and explicit interval delimiters.
 parser grammar MiniCQLParser;
 
 options { tokenVocab = MiniCQLLexer; }

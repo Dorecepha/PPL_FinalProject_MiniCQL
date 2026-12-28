@@ -3,7 +3,7 @@
 An example sets some inputs, leaves the rest missing, and states what one
 definition should give: true, false, a number or unknown. The checker runs
 every example after a successful check and reports each mismatch as an error,
-so a rule cannot drift from the outcomes its author wrote down (decision 0032).
+so a rule cannot drift from the outcomes its author wrote down.
 """
 
 from engine.ast import BooleanLiteral

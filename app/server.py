@@ -509,7 +509,7 @@ def _checks_page() -> str:
                 f'<tr><th scope="row">{stay.stay}</th><td>{cohort.name}</td><td>{expected_text}</td>'
                 f'<td>{actual_text}</td><td>{"Pass" if matches else "Fail"}</td></tr>'
             )
-    # Run-mode onsets for the synthetic Sepsis-3 cohort, hand-checked in decision 0030.
+    # Run-mode onsets for the synthetic Sepsis-3 cohort, checked by hand.
     onsets = {row.stay: row.reports["sepsis3_onset"] for row in run(run_preset(ONSET), cohort=ONSET).rows}
     expected_onsets = (_at(0, 12), _at(1, 8), None, _at(0, 15), None)
     for stay, wanted in zip(ONSET.stays, expected_onsets, strict=True):

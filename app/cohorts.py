@@ -31,7 +31,7 @@ class Cohort:
 
 
 _SNAPSHOT_SCHEMA = {
-    # Plausible ranges follow the reference SQL's filters (HC-12); GCS is 3-15 by definition.
+    # Plausible ranges follow the reference SQL's filters; GCS is 3-15 by definition.
     "temp": Input("num", "°C", (10, 50)), "hr": Input("num", "beats/min", (0, 300)),
     "resp": Input("num", "breaths/min", (0, 70)), "paco2": Input("num", "mmHg"),
     "wbc": Input("num", "10³/µL"), "bands": Input("num", "%", (0, 100)),
@@ -111,14 +111,14 @@ def _onset_stay(
 
 
 # Hand-checked against sepsis3_mimic.cql: a confirmed suspicion and a rolling SOFA of at
-# least 2 inside [suspicion - 48 hours, suspicion + 24 hours]. See decision 0030.
+# least 2 inside [suspicion - 48 hours, suspicion + 24 hours].
 ONSET = Cohort(
     "Onset", "/onset", dict(SEPSIS3_SCHEMA),
     (
         # The first qualifying SOFA check after suspicion.
         _onset_stay(1, ((True, _at(0, 10), _at(0, 10), _at(0, 9)),),
                     ((_at(0, 8), 1), (_at(0, 12), 2), (_at(0, 16), 3))),
-        # A qualifying check 26 hours before suspicion is reported (HC-36).
+        # A qualifying check 26 hours before suspicion is reported.
         _onset_stay(2, ((True, _at(2, 10), _at(2, 10), _at(2, 9)),),
                     ((_at(1, 8), 2), (_at(2, 12), 3))),
         # The only qualifying check falls 28 hours after suspicion, outside the window.

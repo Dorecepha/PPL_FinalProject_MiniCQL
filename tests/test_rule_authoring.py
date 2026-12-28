@@ -1,4 +1,4 @@
-"""Units on numbers, rule headers, examples and the dependency view (decision 0032)."""
+"""Units on numbers, rule headers, examples and the dependency view."""
 from pathlib import Path
 
 import pytest

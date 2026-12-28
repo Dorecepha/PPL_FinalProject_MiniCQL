@@ -24,7 +24,7 @@ def test_presets_match_the_hand_checked_snapshots():
 
 def test_demo_default_changes_only_unknown_sirs_outcomes_and_warns():
     a, _ = presets()
-    example = Path(__file__).resolve().parents[1] / "docs" / "demo" / "sirs_default_false.cql"
+    example = Path(__file__).resolve().parents[1] / "rules" / "demo" / "sirs_default_false.cql"
     b = example.read_text(encoding="utf-8").rstrip()
     assert b == a.replace("report SIRS", "define Screen: SIRS default false\nreport Screen")
     result = compare(a, b)

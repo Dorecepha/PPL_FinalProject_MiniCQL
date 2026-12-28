@@ -71,7 +71,7 @@ def test_formatter_keeps_grouping_on_the_right_of_same_precedence_operators():
 def test_generated_programs_roundtrip_and_known_results_survive_refinement(expression, a, b, c, x, missing):
     ast = _roundtrip(f"define result: {expression}\nreport result")
     program, diagnostics = check(ast, {**dict.fromkeys(BOOLEANS, Input("bool")), "x": Input("num")})
-    # Only errors matter here: a generated "a and a" earns a redundancy warning (decision 0031).
+    # Only errors matter here: a generated "a and a" earns a redundancy warning.
     assert [d for d in diagnostics if d.severity == "error"] == []
     known = {"a": a, "b": b, "c": c, "x": x}
     partial = {name: value for name, value in known.items() if name not in missing}

@@ -15,7 +15,7 @@ Readings are limited to each input's declared plausible range, so ``hr > 300``
 counts as never true. Missingness tests become free Booleans, aggregates become
 free numbers, and ``default`` keeps its known operand, so these checks never
 claim more than the known-data case supports. The results are warnings only;
-evaluation is unchanged (decision 0031). Without z3 installed, no checks run.
+evaluation is unchanged. Without z3 installed, no checks run.
 """
 
 from __future__ import annotations
